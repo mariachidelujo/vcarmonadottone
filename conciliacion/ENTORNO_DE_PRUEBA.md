@@ -1,6 +1,6 @@
-# Entorno de prueba real de Apps Script (sin activadores)
+# Entorno real de Apps Script: instalación, pruebas y transición
 
-Guía para validar `Conciliacion.gs` versión 2 en Apps Script real **antes** de instalarla. Las pruebas de
+Guía para validar `Conciliacion.gs` versión 3 en Apps Script real **antes** de instalar activadores. Las pruebas de
 esta guía no crean activadores. Solo `pruebaAlertaControlada()` escribe, y lo hace en la pestaña
 «Conciliación» del Registro.
 
@@ -61,8 +61,8 @@ esta guía no crean activadores. Solo `pruebaAlertaControlada()` escribe, y lo h
 
 | Modo | Frecuencia | Estado en esta prueba |
 |---|---|---|
-| `conciliar` | Cada 30 minutos | No se instala |
-| `resumenDiario` | 08:30 (America/Santiago) | No se instala |
+| `conciliar` | Cada 30 minutos | No se instala (etapa 4 de la sección 15) |
+| `resumenDiario` | 08:30 (America/Santiago) | No se instala (etapa 4 de la sección 15) |
 | `validacionSoloLectura(dias)` | Manual | Sí; no escribe |
 | `pruebaAlertaControlada()` | Manual, 2 veces | Sí; escribe una fila «PRUEBA» |
 
@@ -135,30 +135,55 @@ ante 429.
 - **Error en la prueba:** detenerse, copiar el mensaje del registro de ejecución (no contiene la clave) y
   documentarlo en el Registro.
 
-## 11. Instalación bajo la cuenta corporativa, paso a paso (sin activadores)
+## 11. Instalación en la cuenta corporativa, paso a paso (sin activadores)
 
-1. **Iniciar sesión solo con la cuenta corporativa**, en una ventana privada para no mezclar cuentas.
-   Comprobar que tenga la verificación en 2 pasos activada.
-2. **Crear el proyecto:** en script.google.com, «Nuevo proyecto», con el nombre «Conciliación Wix → planillas
-   (PRUEBA)». En Configuración del proyecto, zona horaria America/Santiago y «Mostrar el archivo de
-   manifiesto».
-3. **Copiar los archivos:** `appsscript.json`, `Conciliacion.gs`, `Trazabilidad.gs` y el `Config.gs` que entrega
-   Claude fuera del repositorio. Guardar. `Calendario.gs` no se copia todavía (etapa 2 del calendario corporativo).
-4. **Activar el servicio avanzado Gmail:** Servicios → Gmail API v1 (queda declarado en el manifiesto).
-5. **Crear la clave de Wix** (propietario de la cuenta de Wix), en el panel → Claves de API:
-   - Marcar solo los permisos de **envíos de formularios** (gestión: no existe lectura sola) y de **lectura de
-     automatizaciones**.
-   - No marcar contactos, sitio, pagos, tienda ni ningún otro.
-   - Copiar la clave una sola vez.
-6. **Guardar la clave:** Configuración del proyecto → Propiedades del script → `WIX_API_KEY` = la clave.
-   Cerrar la pestaña del panel de Wix sin guardar la clave en otro lugar.
-7. **Autorizar:** ejecutar `diagnosticoCredenciales()`. Google mostrará los 5 permisos de la sección 2 y
-   ningún otro; si aparece otro, detenerse.
-8. **Accesos que ya existen** (comprobados el 23-11 y de nuevo el 26-11):
+La cuenta **artistasadomiciliochile@gmail.com** es la propietaria definitiva del proyecto, de sus activadores y de
+sus correos. La cuenta personal no se usa para el proyecto en ningún paso. La única excepción es la clave de Wix, que solo
+puede generar el propietario de la cuenta de Wix (paso 5).
+
+1. **Navegador separado para la cuenta corporativa.** Abrir un perfil nuevo de Chrome (o una ventana privada)
+   e iniciar sesión **solo** con artistasadomiciliochile@gmail.com. Comprobar en myaccount.google.com →
+   Seguridad que la verificación en 2 pasos esté activada.
+2. **Crear el proyecto.** En script.google.com: «Nuevo proyecto», con el nombre «Conciliación Wix → planillas».
+   En ⚙ Configuración del proyecto:
+   - Zona horaria: America/Santiago.
+   - Marcar «Mostrar el archivo de manifiesto "appsscript.json" en el editor».
+3. **Copiar los archivos**, uno por archivo del editor, con el mismo nombre:
+   - `appsscript.json`, que reemplaza todo su contenido.
+   - `Conciliacion.gs` y `Trazabilidad.gs`, desde este repositorio (rama `claude/bold-darwin-p0pdfd`).
+   - `Config.gs`, el que entrega Claude fuera del repositorio. No contiene la clave.
+   - Borrar el archivo `Código.gs` vacío y guardar. `Calendario.gs` no se copia (etapa 2 del calendario).
+4. **Servicio avanzado Gmail:** Editor → Servicios (+) → «Gmail API» v1, con el identificador `Gmail`. Ya
+   queda declarado en el manifiesto.
+5. **Clave de Wix (propietario de la cuenta de Wix, en su propio navegador):**
+   1. Abrir el [Administrador de claves de API](https://manage.wix.com/account/api-keys) → «Generar clave de API».
+   2. Nombre: «Conciliación Apps Script (cuenta corporativa)».
+   3. Acceso a sitios: **solo** Artistasadomicilio, no todos los sitios de la cuenta.
+   4. Permisos:
+      - Formularios de Wix: gestión de envíos. Es el mínimo disponible, porque no existe la lectura sola.
+      - Automatizaciones: lectura.
+      - Nada más: ni contactos, ni sitio, ni pagos, ni tienda.
+   5. Copiar la clave **una sola vez**.
+6. **Guardar la clave.** En el proyecto, con la cuenta corporativa: ⚙ Configuración del proyecto → Propiedades del
+   script → «Agregar propiedad del script» → Propiedad `WIX_API_KEY`, Valor = la clave → Guardar.
+   - No pegarla en el chat, en un correo, en `Config.gs`, en el Registro ni en el repositorio.
+   - No agregar todavía `MODO` ni `ACTIVADORES_AUTORIZADOS`.
+7. **Aprobar los permisos.** En el editor, elegir la función `diagnosticoCredenciales` → Ejecutar → «Revisar
+   permisos» → elegir artistasadomiciliochile@gmail.com. Google avisará que la aplicación no está verificada,
+   porque es un proyecto propio: «Configuración avanzada» → «Ir a Conciliación Wix → planillas». Deben aparecer
+   solo estos 5 permisos: ver y administrar las hojas de cálculo; ver los correos (solo lectura); conectarse a
+   un servicio externo; enviar correo como usted; y administrar activadores. **Si aparece otro, detenerse.**
+8. **Resultado esperado de `diagnosticoCredenciales()`** (registro de ejecución):
+   - `clave`: «configurada (N caracteres)».
+   - `correo`: «SOMBRA (sin correos)».
+   - `activadores`: 0.
+   - `envios`, `automatizaciones`, `gmail` y `registro`: «OK».
+   - Copiar al chat solo ese resultado: no contiene la clave.
+9. **Accesos que ya existen** (comprobados el 23-11 y el 26-11):
    - La cuenta corporativa es propietaria del Registro, del CRM y de la agenda.
-   - Las planillas de los formularios antiguos se transfirieron en el Bloque C.
    - No hay que compartir nada nuevo.
-9. **Seguir con P2 a P5** de la sección siguiente. No ejecutar `instalarActivadores()`.
+10. **Seguir con P3 a P5b** de la sección siguiente. `instalarActivadores()` se niega a correr mientras no exista
+    `ACTIVADORES_AUTORIZADOS = SI` (sección 15, etapa 4).
 
 ## 12. Secuencia de prueba y resultados esperados
 
@@ -166,26 +191,62 @@ ante 429.
 |---|---|---|
 | P0 | El propietario crea la clave y la guarda en Propiedades | `WIX_API_KEY` presente |
 | P1 | Copiar los archivos y guardar | Proyecto sin errores de sintaxis |
-| P2 | `diagnosticoCredenciales()` | `envios`, `automatizaciones`, `gmail` y `registro` en «OK» |
-| P3 | `validacionSoloLectura(260)` | General: 0 envíos sin fila (exigibles desde la creación de su automatización). Villancicos y Corporativo: «inactiva, solo recuento» hasta la decisión 62. Automatizaciones sin cambios frente a lo esperado. Formularios antiguos: no se evalúan mientras no exista la decisión 31 (su `legado` va comentado). Trazabilidad (estado del 26-11): control 7 = 0, control 8 = 3 (agenda filas 119, 121 y 122), control 9 = 0; 1 excepción aplicada (EXC-2026-003) y EXC-2026-004 sin fila (valor cambiado en la agenda) |
+| P2 | `diagnosticoCredenciales()` | Lo indicado en la sección 11, paso 8 |
+| P3 | `validacionSoloLectura(400)` | Villancicos: 7 envíos, 2 mediciones excluidas y 5 de 5 conciliados con los 7 controles. Corporativo: 3 de 3. Las pruebas E2E del 27-11 están en la papelera y, si aparecieran, quedan excluidas por ID. General: ningún envío sin fila desde la creación de su automatización (16-10). Las 7 automatizaciones sin cambios: General, Cuecas, Boleros, Villancicos y Corporativo ACTIVE; Mariachis Santiago y Mariachi Vip INACTIVE; cuenta corporativa. Cuecas y Boleros: sin evaluación de envíos (sección 14). Trazabilidad: los controles 7 a 9 según la agenda del día. `alertas`: ninguna. Comparar con la última fila de la tarea local en «Conciliación» |
 | P4 | Revisar «Conciliación» y Propiedades | Sin filas nuevas y solo `WIX_API_KEY` |
-| P5 | `pruebaAlertaControlada()` 2 veces | 1 fila «PRUEBA» y 2 correos en la bandeja corporativa. Borrar la fila después |
-| P5b | `resumenDiario()` 1 vez | Filas de resumen por formulario, alertas de trazabilidad (control 8) y la fila «Monitor (latido diario)» en «Conciliación»; 1 correo de resumen y 1 de alerta en la bandeja corporativa. Claude lo verifica leyendo el Registro |
+| P5 | `pruebaAlertaControlada()` 2 veces | 1 fila «PRUEBA» y 2 correos en la bandeja corporativa (este correo sale también en modo sombra, porque la prueba es manual). Borrar la fila después |
+| P5b | `resumenDiario()` 1 vez | Filas de resumen por formulario y la fila «Monitor (latido diario)» con «correo: SOMBRA (sin correos)». **Ningún correo.** Claude lo verifica leyendo el Registro |
 
-Los activadores (P6 y P7 del README) se instalan solo con una autorización posterior.
+Los activadores (P6) y el paralelo (P7) se hacen solo con la autorización de la sección 15.
 
-## 13. Reparto de tareas para la instalación real (26-11-2026)
+## 13. Reparto de tareas (28-11-2026)
 
 | Tarea | Quién | Por qué |
 |---|---|---|
-| Preparar los archivos, el `Config.gs` real y las pruebas locales | Claude (hecho) | No requiere credenciales |
-| Iniciar sesión en la cuenta corporativa, crear el proyecto y pegar los archivos | Propietario | Claude no tiene acceso a esa cuenta ni a script.google.com |
-| Crear la clave de Wix y guardarla en Propiedades del script | Propietario | La clave nunca pasa por el chat, el código ni el repositorio |
-| Aceptar la pantalla de permisos de Google (OAuth) | Propietario | Solo el titular de la cuenta puede autorizar |
-| Ejecutar P2 a P5b y copiar al chat solo los resultados de «OK» o error (sin la clave) | Propietario | Las funciones corren en su proyecto |
-| Verificar P3 a P5b contra el CRM, la agenda, Wix y la pestaña «Conciliación» | Claude | Tiene lectura de esas fuentes |
-| Instalar los activadores (P6) y el paralelo de 7 días (P7) | Propietario, con autorización posterior | Requisito: P2 a P5b correctos |
+| Código, `Config.gs` real, pruebas y documentación | Claude, instancia en la nube (hecho) | No requiere credenciales |
+| Pasos 1 a 4 y 6 a 8 de la sección 11 | Propietario, con la cuenta corporativa | Claude no tiene acceso a esa cuenta ni a script.google.com |
+| Paso 5 (clave de Wix) | Propietario de la cuenta de Wix | Solo el propietario o un copropietario puede generar claves |
+| Ejecutar P2 a P5b y copiar al chat solo los resultados | Propietario | Las funciones corren en su proyecto |
+| Verificar P3 a P5b contra el CRM, la agenda, Wix y «Conciliación» | Claude | Tiene lectura de esas fuentes |
+| Comparar con la tarea local y preparar cada autorización de la sección 15 | Claude | — |
+| Desactivar la tarea local `conciliacion-artistas-wix` | Propietario, con autorización, en el Mac | Corre en la aplicación Claude del Mac |
 
-**Latido visible (desde el 26-11):** el resumen diario escribe una fila «Monitor (latido diario)» en
-«Conciliación» con las ejecuciones y errores desde el resumen anterior. Si falta la fila de un día, el monitor se
-detuvo. Claude puede comprobarlo sin acceso al correo corporativo.
+**Latido visible:** el resumen diario escribe una fila «Monitor (latido diario)» en «Conciliación» con las
+ejecuciones, los errores y el modo de correo. Si falta la fila de un día, el monitor se detuvo. Claude puede
+comprobarlo sin acceso al correo corporativo.
+
+## 14. Limitación vigente: Cuecas y Boleros
+
+- Sus avisos «Nuevo envío de…» llegan a vcarmonadottone@gmail.com (la cuenta del sitio), no al buzón corporativo
+  (decisión 31). Apps Script, que corre en la cuenta corporativa, no puede leerlos.
+- Por eso su `legado` va comentado en `Config.gs`. Apps Script vigila el estado, la revisión y la cuenta de sus
+  automatizaciones, pero no concilia sus envíos.
+- La tarea local tampoco ve esos avisos en el buzón corporativo (Registro N.º 254: «0 avisos»).
+- **Solución:**
+  1. Que los avisos lleguen también al buzón corporativo (decisión 31).
+  2. Descomentar `legado` y ejecutar `validacionSoloLectura(30)` antes de volver a activar los activadores.
+- **Solución de fondo:** migrarlos a Wix Forms nuevo (decisión 51).
+
+## 15. Transición desde la tarea local, sin alertas duplicadas
+
+**Regla durante toda la transición:** avisa por correo un solo sistema a la vez.
+- Mientras la tarea local siga activa, Apps Script queda en modo sombra (sin `MODO`): concilia y registra, pero no
+  envía correos.
+- Al desactivar la tarea local, se pone `MODO = PRODUCCION` en el mismo momento.
+- La tarea local no se modifica en ninguna etapa anterior a la 6.
+
+| Etapa | Acción | Comprobación para pasar a la siguiente | Autorización |
+|---|---|---|---|
+| 1. Instalar sin activadores | Sección 11, pasos 1 a 8 | Diagnóstico correcto | Otorgada (28-11) |
+| 2. Comprobaciones reales en solo lectura | P3 a P5b | Ninguna escritura salvo P5 y P5b; ningún correo en P5b | Otorgada (28-11) |
+| 3. Comparar con la tarea local | Claude compara P3 y P5b con las filas más recientes de la tarea local en «Conciliación» | Mismos resultados: Villancicos 5, Corporativo 3, General sin faltantes y 7 automatizaciones conformes. Cualquier diferencia se explica antes de seguir | — |
+| 4. Primera ejecución automática controlada | El propietario agrega `ACTIVADORES_AUTORIZADOS = SI` y ejecuta `instalarActivadores()`. Sigue sin `MODO`, en sombra | Activadores: `conciliar` cada 30 min y `resumenDiario` a las 08:30. A los 30 min hay un `LATIDO` reciente y ningún correo | **Pendiente** |
+| 5. Verificar registros, horarios y alertas | Al menos 2 resúmenes diarios en sombra (08:30), con el Mac apagado | Una fila de latido por día; filas con origen «sombra»; alertas iguales a las de la tarea local; 0 errores; ningún correo de Apps Script | — |
+| 6. Cambio de sistema | El mismo día: el propietario desactiva la tarea local en el Mac y pone `MODO = PRODUCCION` | El siguiente resumen llega por correo desde Apps Script y la tarea local ya no escribe filas | **Pendiente** (antes del 06-12, fecha en que la tarea local termina sola) |
+
+- **Al pasar a producción:** las incidencias detectadas en sombra ya quedaron marcadas en `ALERTADOS` y no se
+  vuelven a enviar, porque la tarea local ya las avisó. Si alguna solo la vio Apps Script, se revisa en la etapa 5.
+- **Recuperación:**
+  - Ante cualquier problema en las etapas 4 a 6: `desinstalarActivadores()` (o borrar `MODO`, para volver a la
+    sombra) y reactivar la tarea local si ya se había desactivado.
+  - Ningún paso modifica Wix, el CRM, la agenda ni los permisos de usuarios.

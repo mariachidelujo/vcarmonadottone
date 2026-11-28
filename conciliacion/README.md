@@ -1,19 +1,34 @@
-# Conciliación autónoma Wix → planillas (versión 2: propuesta validada, no instalada)
+# Conciliación autónoma Wix → planillas (versión 3: lista para instalar, sin activadores)
 
 Monitor que comprueba que cada solicitud enviada en Wix tenga su fila en la planilla que escribe su
 automatización. Funciona con el computador apagado y sin Claude Code abierto. Reemplaza la tarea local
-`conciliacion-artistas-wix` (Registro N.º 122 y 125), que solo corre con la aplicación de escritorio abierta.
+`conciliacion-artistas-wix` (Registro N.º 122, 125, 253 y 254), que solo corre con la aplicación de escritorio
+abierta y termina el 06-12-2026.
 
-**Estado:**
-- **Validada:** la lógica, con datos reales capturados en modo lectura el 22-11-2026. Se probaron 23 casos. Los controles 7 a 9 (agenda) y 12 a 16 (calendario) son comprobaciones a pedido, no monitoreo permanente.
-- **Pendiente:** la prueba en Apps Script real, que requiere la clave de Wix y la instalación por el
-  propietario (sección «Plan de pruebas reales»). No hay ningún activador instalado.
+**Estado (28-11-2026):**
+- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 51 de 51), con datos reales del 22-11 (24 de 24) y en seco con los
+  envíos reales de Villancicos y Corporativo del 28-11 (5 de 5 y 3 de 3, sin alertas). Los controles 7 a 9 (agenda) y 12 a 16
+  (calendario) son comprobaciones a pedido, no monitoreo permanente.
+- **Pendiente:** la instalación en la cuenta corporativa y la transición desde la tarea local
+  ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), secciones 11 y 15). No hay ningún activador instalado, e
+  `instalarActivadores()` se niega a correr sin una autorización explícita.
+
+## Modos de correo
+
+| Propiedad del script `MODO` | Concilia y escribe en «Conciliación» | Envía alertas, resumen y errores por correo |
+|---|---|---|
+| Ausente o cualquier otro valor (**sombra**, predeterminado) | Sí; las filas dicen «Apps Script (sombra, sin correos)» | **No** |
+| `PRODUCCION` | Sí | Sí, a `CORREO_ALERTAS` |
+
+El modo sombra existe para la transición: mientras la tarea local siga avisando, Apps Script no envía los
+mismos avisos. `pruebaAlertaControlada()` sí envía su correo de prueba en ambos modos, porque se ejecuta a mano.
 
 ## Criterios de conciliación
 
 | Formulario | Fuente del envío | Criterio verificable | Resultado posible |
 |---|---|---|---|
-| Nuevos (General; Villancicos y Corporativo cuando se activen) | API de formularios de Wix | El **ID del envío** aparece en la columna donde la automatización lo escribe. Solo se exigen envíos **posteriores a la creación** de la automatización | `CONCILIADO`, `SIN FILA`, `RECIENTE` (menos de 30 min), `EXCLUIDO` (prueba documentada) o `FUERA DE COBERTURA` |
+| General | API de formularios de Wix | El **ID del envío** aparece en la columna donde la automatización lo escribe. Solo se exigen envíos **posteriores a la creación** de la automatización | `CONCILIADO`, `SIN FILA`, `RECIENTE` (menos de 30 min), `EXCLUIDO` (prueba documentada) o `FUERA DE COBERTURA` |
+| Villancicos y Corporativo (`controles: 'completos'`) | API de formularios de Wix: **todos** los envíos del formulario, sin filtro de fecha | Los 7 controles de la conciliación local (Registro N.º 252): 1 envío legible; 2 «Fecha solicitud» igual a la recepción (±5 min); 3 su cliente tiene fila en Clientes; 4 fila en Cotizaciones; 5 la cotización apunta a ese cliente; 6 el ID aparece una sola vez; 7 servicio, fecha del evento y comuna iguales a lo enviado (sin distinguir mayúsculas, tildes ni espacios; fechas AAAA-MM-DD o DD-MM-AAAA). Las columnas salen del propio mapeo de la automatización | `CONCILIADO`; alerta por control con clave `c<n>:<ID>`; `RECIENTE`; `EXCLUIDO` por ID exacto |
 | Antiguos (Reserva Cueca y Boleros «Reserva Al Lote 2», identificador `comp-…`) | Aviso de correo de Wix: ID de mensaje de Gmail, incluida la carpeta de spam | **Uno a uno:** el aviso se empareja con una fila con el mismo teléfono (8 últimos dígitos) y la misma fecha del evento normalizada (sin tildes, día de la semana ni «de»). Si hay varias candidatas, el nombre decide. Una fila emparejada no se vuelve a usar | `CONCILIADO`; `REVISAR` (coinciden teléfono y nombre, pero no la fecha); `SIN FILA` (ninguna fila con ese teléfono); `ILEGIBLE` (no se pudo leer teléfono o fecha); `EXCLUIDO` |
 | Las 7 automatizaciones | API de automatizaciones de Wix | Estado, revisión y cuenta de Google frente a lo esperado en la primera lectura y frente a la lectura anterior después | Alerta una sola vez por cambio |
 
@@ -28,8 +43,11 @@ por buena equivocadamente.
   antigua. El riesgo es bajo, y se reduce porque cada fila se usa una sola vez y queda registro de los usos.
 - Si Wix cambia la plantilla del aviso, todo pasa a `ILEGIBLE` y alerta; nunca se da por conciliado en
   silencio.
-- Requiere que los avisos lleguen al buzón de la cuenta que ejecuta el script (decisión 31).
-- La solución de fondo es migrar esos dos formularios a Wix Forms nuevo, que entrega un ID por envío.
+- Requiere que los avisos lleguen al buzón de la cuenta que ejecuta el script (decisión 31). **Hoy no llegan:**
+  los avisos de Cuecas y Boleros van a vcarmonadottone@gmail.com, la cuenta del sitio, y no a la corporativa.
+  Por eso en `Config.gs` su `legado` va comentado: Apps Script solo vigila el estado de sus automatizaciones,
+  no sus envíos. Se activa cuando se resuelva la decisión 31.
+- La solución de fondo es migrar esos dos formularios a Wix Forms nuevo, que entrega un ID por envío (decisión 51).
 
 ## Revisión de seguridad y robustez
 
@@ -61,11 +79,11 @@ Permisos, credencial, frecuencia, límites, desinstalación y resultados esperad
 | P0 | El propietario crea la clave de API de Wix (envíos de formularios y lectura de automatizaciones) y la guarda en Propiedades del script como `WIX_API_KEY`. **Nunca en el chat, el código, el Registro ni el repositorio** | La clave está en Propiedades | — |
 | P1 | Copiar `Conciliacion.gs`, `appsscript.json` y `Config.gs` (desde el ejemplo, con los ID del Registro N.º 152 y 154). Para los formularios antiguos, dejar `legado` solo si ya se resolvió la decisión 31 | El proyecto guarda sin errores | — |
 | P2 | Ejecutar `diagnosticoCredenciales()` | `envios`, `automatizaciones`, `gmail` y `registro` en «OK» | No |
-| P3 | Ejecutar `validacionSoloLectura(260)` y comparar con la reproducción del Registro N.º 154 | General 25 de 25, más 94 fuera de cobertura; automatizaciones sin cambios. Formularios antiguos: Boleros 11 + 1 `SIN FILA` (aviso 1a01a43bd1ed7323) y Cuecas 2 + 2 excluidos, si el buzón tiene esos avisos | No |
+| P3 | Ejecutar `validacionSoloLectura(400)` y comparar con la conciliación local (Registro N.º 252 a 254) | Villancicos 5 de 5 (2 mediciones excluidas) y Corporativo 3 de 3, con los 7 controles y sin alertas; General sin envíos sin fila desde la creación de su automatización; las 7 automatizaciones sin cambios (5 ACTIVE y 2 INACTIVE, cuenta corporativa). Cuecas y Boleros no se evalúan (sección «Límites»). Trazabilidad: los controles 7 a 9 según la agenda del día | No |
 | P4 | Comprobar que P2 y P3 no escribieron nada | Mismas filas en «Conciliación»; Propiedades solo con `WIX_API_KEY`; ningún correo | — |
 | P5 | Ejecutar `pruebaAlertaControlada()` dos veces | 1 fila «PRUEBA» y 2 correos en la bandeja de entrada corporativa (no en spam). Borrar la fila después | Solo «Conciliación» |
-| P6 | Ejecutar `instalarActivadores()` y, a los 30 minutos, revisar el registro de ejecuciones | Ejecución correcta, `LATIDO` reciente y 0 alertas | Solo «Conciliación» |
-| P7 | 7 días en paralelo con la revisión actual | Resultados iguales y ninguna alerta falsa. Recién entonces se retira la tarea local | Solo «Conciliación» |
+| P6 | Con autorización: Propiedad `ACTIVADORES_AUTORIZADOS = SI`, ejecutar `instalarActivadores()` **en modo sombra** y, a los 30 minutos, revisar el registro de ejecuciones | Ejecución correcta, `LATIDO` reciente, filas «sombra» y ningún correo | Solo «Conciliación» |
+| P7 | Paralelo con la tarea local hasta el 05-12, en modo sombra | Resultados iguales y ninguna alerta falsa. Recién entonces, con autorización, se desactiva la tarea local y se pone `MODO = PRODUCCION` | Solo «Conciliación» |
 
 ## Recuperación ante una alerta
 
@@ -122,6 +140,25 @@ repositorio.
 |---|---|
 | Controles 12 a 16 con los 7 eventos reales del 26-11 reducidos a hora y valor, más casos inyectados: sin ID, ID inexistente, duplicado, sufijos -1 y -2, cambio de fecha, hora y precio, evento eliminado o cancelado, reserva Cancelada con evento activo, `[CANCELADA]`, evento ajeno, ventana de fechas, propiedad privada, ID en la descripción y alertas sin datos personales | 18 de 18 |
 | Regresión: reproducción 23 de 23, clave centinela 7 de 7 (con los tres archivos cargados juntos) y trazabilidad 17 de 17 | Sin cambios |
+
+**Pruebas del 28-11-2026** (versión 3: controles completos, modo sombra y bloqueo de activadores).
+Ejecutar desde la raíz del repositorio: `node conciliacion/pruebas/pruebas.js` (datos sintéticos; sin datos de
+clientes; termina con código 0 solo si todo pasa).
+
+| Prueba | Resultado |
+|---|---|
+| Línea base del Registro N.º 252 a 254: Villancicos 5 de 5 y Corporativo 3 de 3 sin alertas, General con su criterio, 7 automatizaciones conformes, trazabilidad y validación sin escrituras | 8 de 8 |
+| Faltante, ID duplicado, comuna, fecha del evento y servicio distintos, recepción distinta, cliente sin fila y vínculo erróneo: 1 alerta del control correcto y sin datos personales; envío reciente; exclusión solo por ID exacto | 12 de 12 |
+| Correos: sombra sin correos; producción con 3 ejecuciones = 1 correo de alerta; el resumen no repite la alerta; `MODO` debe ser exacto | 7 de 7 |
+| Automatizaciones: cambio de revisión avisado una vez; desactivación detectada | 2 de 2 |
+| Clave centinela en 7 escenarios de error (401, 503, red, resumen, validación, diagnóstico y sombra); error repetido = 1 correo; error en sombra = fila sin correo | 9 de 9 |
+| Escrituras: CRM (Clientes, Cotizaciones, Reservas, Pagos, Control), agenda, planilla antigua y pestaña Registro idénticos; solo «Conciliación» y propiedades técnicas; última ejecución registrada; latido idempotente | 10 de 10 |
+| Activadores bloqueados sin `ACTIVADORES_AUTORIZADOS = SI` | 2 de 2 |
+| Formulario antiguo (emparejamiento por aviso) | 1 de 1 |
+| **Total** | **51 de 51** |
+| Regresión con datos reales del 22-11 (fuera del repositorio; en modo producción) | 24 de 24 |
+| Regresión: clave centinela 7 de 7, trazabilidad 17 de 17, calendario 18 de 18 | Sin cambios |
+| En seco con los envíos reales de Villancicos y Corporativo del 28-11 (fuera del repositorio) | 5 de 5 y 3 de 3; 0 alertas, 0 escrituras, 0 correos |
 
 **Pruebas del 26-11-2026, segunda tanda** (fila de latido diario en `Conciliacion.gs`):
 

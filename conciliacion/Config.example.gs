@@ -2,6 +2,9 @@
  * Copie este archivo como Config.gs en el proyecto de Apps Script. No lo suba al repositorio.
  * La clave de Wix NO va aquí: se guarda en Propiedades del script con el nombre WIX_API_KEY.
  * Los identificadores están en el Registro de cambios (entradas N.º 152 y siguientes).
+ * Otras Propiedades del script (no van en este archivo):
+ *   MODO = PRODUCCION            → envía correos. Sin ella, modo sombra: concilia y registra, sin correos.
+ *   ACTIVADORES_AUTORIZADOS = SI → permite instalarActivadores(); solo en la etapa autorizada.
  */
 function obtenerConfig_() {
   var props = PropertiesService.getScriptProperties();
@@ -12,13 +15,18 @@ function obtenerConfig_() {
     PESTANA_CONCILIACION: 'Conciliación',
     CORREO_ALERTAS: '<cuenta corporativa>',
 
-    // Pruebas documentadas en el Registro: no generan alertas.
+    // Pruebas documentadas en el Registro: no generan alertas. Solo por ID exacto.
     EXCLUIDOS: {
       envios: ['<ID de envío de prueba>'],          // formularios nuevos (ID de envío de Wix)
       avisos: ['<ID de mensaje de Gmail de prueba>'] // formularios antiguos (ID del aviso en Gmail)
     },
 
+    // Columnas de Cotizaciones que comparan los controles completos (control 7). Opcional.
+    // ESENCIALES: ['Servicio', 'Fecha evento', 'Comuna'],
+
     // formId: formulario nuevo que dispara la automatización.
+    // controles: 'completos' → todos los envíos del formulario pasan los 7 controles (Registro N.º 252);
+    //   sin él, solo se exige el ID del envío en la planilla desde la creación de la automatización.
     // legado: formulario antiguo (identificador «comp-…»); se concilia aviso por aviso.
     //   asuntoAviso: asunto del aviso de Wix; columnas: encabezados de la planilla de destino.
     // esperado: estado conocido al instalar (status, revisión y cuenta de Google del Registro); cualquier
@@ -33,8 +41,10 @@ function obtenerConfig_() {
       { nombre: 'Reserva Boleros', id: '<automatización>',
         legado: { asuntoAviso: 'Nuevo envío de Reserva Al Lote 2', columnas: { telefono: 'TELEFONO', fecha: 'FECHA', nombre: 'NOMBRE' } },
         esperado: { status: 'ACTIVE', revision: '<revisión>', cuentas: '<cuenta corporativa en Wix>' } },
-      { nombre: 'CRM — Villancicos', id: '<automatización>', formId: '<formulario Villancicos>', esperado: { status: 'INACTIVE', revision: '<revisión>' } },
-      { nombre: 'CRM — Corporativo', id: '<automatización>', formId: '<formulario Corporativo>', esperado: { status: 'INACTIVE', revision: '<revisión>' } },
+      { nombre: 'CRM — Villancicos', id: '<automatización>', formId: '<formulario Villancicos>', controles: 'completos',
+        esperado: { status: 'ACTIVE', revision: '<revisión>', cuentas: '<cuenta corporativa en Wix>' } },
+      { nombre: 'CRM — Corporativo', id: '<automatización>', formId: '<formulario Corporativo>', controles: 'completos',
+        esperado: { status: 'ACTIVE', revision: '<revisión>', cuentas: '<cuenta corporativa en Wix>' } },
       { nombre: 'Mariachis Santiago', id: '<automatización>', esperado: { status: 'INACTIVE', revision: '<revisión>' } },
       { nombre: 'Mariachi Vip', id: '<automatización>', esperado: { status: 'INACTIVE', revision: '<revisión>' } }
     ]

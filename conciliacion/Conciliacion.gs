@@ -11,9 +11,20 @@
  *     confirma. Sin fecha coincidente pero con teléfono y nombre: «REVISAR». Sin teléfono: «SIN FILA».
  *   - Automatizaciones: estado, revisión y cuenta de Google frente a lo esperado y a la última lectura.
  *
+ *   - Controles completos (automatizaciones con controles: 'completos'; hoy Villancicos y Corporativo): todos
+ *     los envíos del formulario, sin filtro de fecha, pasan los 7 controles de la conciliación local
+ *     (Registro N.º 252): 1 envío legible, 2 fecha de recepción, 3 fila en Clientes, 4 fila en Cotizaciones,
+ *     5 vínculo cliente–cotización, 6 sin duplicados y 7 datos esenciales (servicio, fecha del evento y comuna).
+ *
  * Modos: conciliar() cada 30 min; resumenDiario() a las 08:30; validacionSoloLectura(dias) no escribe
  * nada, no envía correos y no cambia el estado: devuelve un informe para revisar antes de instalar.
- * Datos personales: los cuerpos de los avisos se procesan en memoria; solo se registran ID y fechas.
+ * Correo: solo con la Propiedad del script MODO = PRODUCCION. Sin ella (modo sombra, el predeterminado)
+ * el script concilia y registra igual, pero no envía ningún correo: así no duplica las alertas de la tarea
+ * local durante la transición (ENTORNO_DE_PRUEBA.md, sección 15).
+ * Datos personales: los cuerpos de los avisos y las respuestas de los formularios se procesan en memoria;
+ * en filas y correos solo quedan ID, fechas, números de control y nombres de columna, nunca los valores.
+ * Escrituras: solo la pestaña «Conciliación» del Registro y las Propiedades del script. Clientes,
+ * Cotizaciones, Reservas, Pagos y la agenda solo se leen.
  */
 
 var MIN_EDAD_ALERTA_MS = 30 * 60 * 1000;
@@ -24,6 +35,14 @@ var MAX_ALERTADOS = 1000;
 var SILENCIO_ERROR_MS = 6 * 60 * 60 * 1000;
 var RUTA_ENVIOS = '/form-submission-service/v4/submissions/namespace/query';
 var RUTA_AUTOMATIZACION = '/automations-service/v2/automations/';
+var TOLERANCIA_RECEPCION_MS = 5 * 60 * 1000;
+var ESENCIALES_POR_DEFECTO = ['Servicio', 'Fecha evento', 'Comuna'];
+var ORIGEN_PRODUCCION = 'Apps Script (cuenta corporativa)';
+var ORIGEN_SOMBRA = 'Apps Script (sombra, sin correos)';
+var ORIGEN_ = ORIGEN_PRODUCCION;
+
+/** Solo envía correos si la Propiedad del script MODO es exactamente «PRODUCCION». */
+function enProduccion_(props) { return props.getProperty('MODO') === 'PRODUCCION'; }
 
 function conciliar() { return ejecutar_({ modo: 'normal' }); }
 function resumenDiario() { return ejecutar_({ modo: 'resumen' }); }
@@ -38,8 +57,11 @@ function ejecutar_(op) {
   if (!lock.tryLock(op.modo === 'resumen' ? 120000 : 30000)) return null;
   var escribe = op.modo !== 'validacion';
   var props = PropertiesService.getScriptProperties();
+  var produccion = enProduccion_(props);
+  ORIGEN_ = produccion ? ORIGEN_PRODUCCION : ORIGEN_SOMBRA;
   var ahora = new Date();
-  var informe = { modo: op.modo, ejecutado: ahora.toISOString(), automatizaciones: [], formularios: [], alertas: [], advertencias: [] };
+  var informe = { modo: op.modo, correo: produccion ? 'PRODUCCION' : 'SOMBRA', ejecutado: ahora.toISOString(),
+                  automatizaciones: [], formularios: [], alertas: [], advertencias: [] };
   try {
     var cfg = obtenerConfig_();
     validarConfig_(cfg);
@@ -69,7 +91,8 @@ function ejecutar_(op) {
         return;
       }
       var r = a.legado ? conciliarLegado_(cfg, a, auto, desde, ahora, usados, op.modo === 'validacion')
-                       : conciliarNuevo_(cfg, a, auto, lectura.envios, ahora);
+            : a.controles === 'completos' ? conciliarCompleto_(cfg, a, auto, ahora)
+            : conciliarNuevo_(cfg, a, auto, lectura.envios, ahora);
       informe.formularios.push(r.resumen);
       var nuevasAqui = 0;
       r.faltantes.forEach(function (f) {
@@ -114,7 +137,8 @@ function ejecutar_(op) {
       var ultimoError = leerJson_(props, 'ULTIMO_ERROR', null);
       filas.push(fila_(ahora, desde, 'Monitor (latido diario)', '—', '—', '—', nuevas.length ? 'SÍ' : 'No', 'OK',
         'Ejecuciones desde el último resumen: ' + (leerNumero_(props, 'EJECUCIONES') + 1) + ' · errores: ' + leerNumero_(props, 'ERRORES') +
-        ' · último error: ' + (ultimoError && ultimoError.fecha ? ultimoError.fecha : 'ninguno'),
+        ' · último error: ' + (ultimoError && ultimoError.fecha ? ultimoError.fecha : 'ninguno') +
+        ' · correo: ' + (produccion ? 'PRODUCCIÓN' : 'SOMBRA (sin correos)'),
         'latido:' + Utilities.formatDate(ahora, 'America/Santiago', 'yyyy-MM-dd')));
     }
 
@@ -125,14 +149,18 @@ function ejecutar_(op) {
     if (lectura.completo) props.setProperty('ULTIMA_REVISION', ahora.toISOString());
     contar_(props, 'EJECUCIONES');
     props.setProperty('LATIDO', ahora.toISOString());
-    if (nuevas.length) {
+    guardarJson_(props, 'ULTIMA_EJECUCION', { fecha: ahora.toISOString(), modo: op.modo, correo: informe.correo,
+                                               alertasNuevas: nuevas.length, ventanaCompleta: lectura.completo });
+    if (produccion && nuevas.length) {
       MailApp.sendEmail(cfg.CORREO_ALERTAS, 'ALERTA conciliación Wix → planillas',
         nuevas.join('\n') + '\n\nDetalle en la pestaña «Conciliación» del Registro. Recuperación: README, sección «Recuperación».');
     }
     if (op.modo === 'resumen') {
-      MailApp.sendEmail(cfg.CORREO_ALERTAS, 'Conciliación diaria: ' + (nuevas.length ? 'CON ALERTAS' : 'sin incidencias'),
-        resumenTexto_(informe) + '\nEjecuciones desde el último resumen: ' + leerNumero_(props, 'EJECUCIONES') +
-        ' · errores: ' + leerNumero_(props, 'ERRORES') + '\nSi este correo no llega un día, el monitor dejó de funcionar.');
+      if (produccion) {
+        MailApp.sendEmail(cfg.CORREO_ALERTAS, 'Conciliación diaria: ' + (nuevas.length ? 'CON ALERTAS' : 'sin incidencias'),
+          resumenTexto_(informe) + '\nEjecuciones desde el último resumen: ' + leerNumero_(props, 'EJECUCIONES') +
+          ' · errores: ' + leerNumero_(props, 'ERRORES') + '\nSi este correo no llega un día, el monitor dejó de funcionar.');
+      }
       props.setProperty('EJECUCIONES', '0');
       props.setProperty('ERRORES', '0');
     }
@@ -173,6 +201,153 @@ function conciliarNuevo_(cfg, a, auto, envios, ahora) {
   });
   res.sinFila = faltantes.length;
   return { resumen: res, faltantes: faltantes };
+}
+
+/* ---------- Controles completos (Villancicos y Corporativo) ---------- */
+
+/** Lee todos los envíos del formulario (sin filtro de fecha), Cotizaciones y Clientes, y aplica los 7 controles. */
+function conciliarCompleto_(cfg, a, auto, ahora) {
+  var mapa = mapaControles_(auto, cfg.ESENCIALES || ESENCIALES_POR_DEFECTO);
+  var envios = listarEnviosFormulario_(cfg, a.formId, mapa.campos);
+  var hojaCot = abrirPestana_(mapa.cotizaciones);
+  var nCot = Math.max(hojaCot.getLastRow() - 1, 0);
+  var cotizaciones = nCot ? hojaCot.getRange(2, 1, nCot, mapa.anchoCotizaciones).getDisplayValues() : [];
+  var clientes = {};
+  if (mapa.clientes) {
+    var hojaCli = abrirPestana_(mapa.clientes);
+    var nCli = Math.max(hojaCli.getLastRow() - 1, 0);
+    (nCli ? hojaCli.getRange(2, mapa.clientes.columna + 1, nCli, 1).getDisplayValues() : []).forEach(function (f) {
+      var v = String(f[0] || '').trim();
+      if (v) clientes[v] = true;
+    });
+  }
+  var excluidos = (cfg.EXCLUIDOS && cfg.EXCLUIDOS.envios) || [];
+  return evaluarEnvios_(a.nombre, envios.lista, cotizaciones, mapa.clientes ? clientes : null, mapa, excluidos, ahora, envios.completo);
+}
+
+/**
+ * Núcleo puro de los 7 controles (se prueba fuera de Apps Script). No lee ni escribe nada.
+ * envios: [{ id, createdDate, contactId, respuestas }]; cotizaciones: filas visibles desde la fila 2;
+ * clientes: { idCliente: true } o null si la automatización no escribe Clientes.
+ */
+function evaluarEnvios_(nombre, envios, cotizaciones, clientes, mapa, excluidos, ahora, completo) {
+  var porId = {};
+  cotizaciones.forEach(function (f, i) {
+    var id = String(f[mapa.colId] || '').trim();
+    if (id) (porId[id] = porId[id] || []).push(i);
+  });
+  var res = { nombre: nombre, tipo: 'completo', total: 0, exigibles: 0, conciliados: 0, sinFila: 0, conDiferencias: 0, recientes: 0, excluidos: 0,
+              porControl: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 },
+              criterio: '7 controles por envío (ID, recepción, Clientes, Cotizaciones, vínculo, duplicados, datos esenciales)' };
+  var faltantes = [];
+  var aviso = function (s, control, detalle, sufijo) {
+    res.porControl[control]++;
+    faltantes.push({ clave: 'c' + control + ':' + s.id + (sufijo ? ':' + sufijo : ''), etiqueta: 'control ' + control + ' ' + s.id,
+                     texto: 'Envío ' + s.id + ' («' + nombre + '», ' + s.createdDate + '): control ' + control + ' — ' + detalle + '.' });
+  };
+  envios.slice().sort(function (x, y) { return x.createdDate < y.createdDate ? -1 : 1; }).forEach(function (s) {
+    res.total++;
+    if (excluidos.indexOf(s.id) !== -1) { res.excluidos++; return; }
+    var creado = new Date(s.createdDate);
+    if (ahora.getTime() - creado.getTime() <= MIN_EDAD_ALERTA_MS) { res.recientes++; return; }
+    res.exigibles++;
+    var antes = faltantes.length;
+    if (!s.id || isNaN(creado.getTime())) { aviso(s, 1, 'envío sin ID o sin fecha legible'); res.conDiferencias++; return; }
+    var filasCot = porId[s.id] || [];
+    if (clientes && (!s.contactId || !clientes[s.contactId])) aviso(s, 3, 'su cliente no tiene fila en Clientes');
+    if (!filasCot.length) {
+      aviso(s, 4, 'sin fila en Cotizaciones');
+      res.sinFila++;
+      return;
+    }
+    if (filasCot.length > 1) aviso(s, 6, 'el ID aparece ' + filasCot.length + ' veces en Cotizaciones');
+    var fila = cotizaciones[filasCot[0]];
+    if (mapa.colRecepcion !== null && !mismaRecepcion_(fila[mapa.colRecepcion], creado)) aviso(s, 2, 'la fecha de recepción no coincide');
+    if (mapa.colCliente !== null && String(fila[mapa.colCliente] || '').trim() !== String(s.contactId || '').trim()) aviso(s, 5, 'la cotización no está vinculada a su cliente');
+    mapa.esenciales.forEach(function (e) {
+      var esperado = e.constante !== null ? e.constante : (s.respuestas || {})[e.campo];
+      if (normalizarValor_(esperado) !== normalizarValor_(fila[e.col])) aviso(s, 7, 'dato esencial distinto en «' + e.encabezado + '»', normalizarTexto_(e.encabezado).replace(/ /g, '_'));
+    });
+    if (faltantes.length === antes) res.conciliados++;
+    else res.conDiferencias++;
+  });
+  if (!completo) res.advertencia = 'Lectura incompleta del formulario: más de ' + (MAX_PAGINAS * 100) + ' envíos';
+  return { resumen: res, faltantes: faltantes };
+}
+
+/** Columnas de Cotizaciones y Clientes según el propio mapeo de la automatización. */
+function mapaControles_(auto, encabezadosEsenciales) {
+  var acciones = accionesPlanilla_(auto);
+  var cot = acciones.filter(function (m) { return (m.contentMapping || []).some(function (c) { return /var\("submissionId"\)/.test(c.value || ''); }); })[0];
+  if (!cot) throw new Error('La automatización ' + auto.id + ' no escribe el ID del envío en ninguna columna');
+  var cli = acciones.filter(function (m) {
+    return m !== cot && (m.contentMapping || []).some(function (c) { return /var\("contactId"\)/.test(c.value || ''); });
+  })[0];
+  var col = function (m, re) { var c = (m.contentMapping || []).filter(function (x) { return re.test(x.value || ''); })[0]; return c ? c.index : null; };
+  var mapa = {
+    cotizaciones: { spreadsheetId: cot.spreadsheetId, sheetId: Number(cot.sheetId) },
+    colId: col(cot, /var\("submissionId"\)/), colRecepcion: col(cot, /var\("submissionTime"\)/), colCliente: col(cot, /var\("contactId"\)/),
+    clientes: cli ? { spreadsheetId: cli.spreadsheetId, sheetId: Number(cli.sheetId), columna: col(cli, /var\("contactId"\)/) } : null,
+    esenciales: [], campos: []
+  };
+  var normal = encabezadosEsenciales.map(normalizarTexto_);
+  (cot.contentMapping || []).forEach(function (c) {
+    if (normal.indexOf(normalizarTexto_(c.header)) === -1) return;
+    var v = String(c.value || '');
+    var m = /^\{\{\s*var\("field:([^"]+)"\)\s*\}\}$/.exec(v);
+    if (m) { mapa.esenciales.push({ encabezado: c.header, col: c.index, campo: m[1], constante: null }); mapa.campos.push(m[1]); }
+    else if (v && v.indexOf('{{') === -1) mapa.esenciales.push({ encabezado: c.header, col: c.index, campo: null, constante: v });
+  });
+  var indices = [mapa.colId, mapa.colRecepcion, mapa.colCliente].concat(mapa.esenciales.map(function (e) { return e.col; })).filter(function (x) { return x !== null; });
+  mapa.anchoCotizaciones = Math.max.apply(null, indices) + 1;
+  return mapa;
+}
+
+/** Todos los envíos de un formulario; de las respuestas conserva solo los campos esenciales, en memoria. */
+function listarEnviosFormulario_(cfg, formId, campos) {
+  var lista = [];
+  var cursor = null;
+  for (var pagina = 0; pagina < MAX_PAGINAS; pagina++) {
+    var cuerpo = {
+      query: {
+        filter: { namespace: 'wix.form_app.form', formId: formId },
+        sort: [{ fieldName: 'createdDate', order: 'DESC' }],
+        cursorPaging: cursor ? { limit: 100, cursor: cursor } : { limit: 100 }
+      }
+    };
+    var res = wix_(cfg, 'post', RUTA_ENVIOS, cuerpo);
+    var items = res.submissions || [];
+    items.forEach(function (s) {
+      var resp = {};
+      campos.forEach(function (k) { if (s.submissions && k in s.submissions) resp[k] = s.submissions[k]; });
+      lista.push({ id: s.id, createdDate: s.createdDate, contactId: s.contactId || '', respuestas: resp });
+    });
+    var sig = res.metadata && res.metadata.cursors && res.metadata.cursors.next;
+    if (!sig || sig === cursor || !items.length) return { lista: lista, completo: true };
+    cursor = sig;
+  }
+  return { lista: lista, completo: false };
+}
+
+/** Fecha de recepción de la planilla frente a la del envío: mismo instante (±5 min) o, si solo hay fecha, mismo día. */
+function mismaRecepcion_(celda, creado) {
+  var t = String(celda || '').trim();
+  if (!t) return false;
+  var d = new Date(t);
+  if (!isNaN(d.getTime()) && /T|\d:\d/.test(t)) return Math.abs(d.getTime() - creado.getTime()) <= TOLERANCIA_RECEPCION_MS;
+  var dia = normalizarValor_(t);
+  return dia === creado.toISOString().slice(0, 10) || dia === Utilities.formatDate(creado, 'America/Santiago', 'yyyy-MM-dd');
+}
+
+/** Normaliza para comparar: fechas a AAAA-MM-DD; texto sin tildes, mayúsculas ni espacios sobrantes. */
+function normalizarValor_(v) {
+  if (v === null || v === undefined) return '';
+  var t = typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
+  var iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (iso) return iso[1] + '-' + iso[2] + '-' + iso[3];
+  var dmy = /^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/.exec(t);
+  if (dmy) return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+  return normalizarTexto_(t);
 }
 
 /* ---------- Formularios antiguos ---------- */
@@ -424,7 +599,7 @@ function fila_(ahora, desde, nombre, envios, conFila, sinFila, alerta, estado, o
   return { clave: clave, valores: [Utilities.formatDate(ahora, tz, 'dd-MM-yyyy HH:mm'),
     Utilities.formatDate(desde, tz, 'dd-MM-yyyy HH:mm') + ' → ' + Utilities.formatDate(ahora, tz, 'dd-MM-yyyy HH:mm'),
     nombre, String(envios), String(conFila), String(sinFila), alerta, estado,
-    obs + (clave ? ' [' + clave + ']' : ''), 'Apps Script (cuenta corporativa)'] };
+    obs + (clave ? ' [' + clave + ']' : ''), ORIGEN_] };
 }
 
 /** Agrega filas a «Conciliación» sin repetir una alerta ya escrita (misma clave). */
@@ -460,7 +635,7 @@ function manejarError_(props, e, ahora) {
   try {
     var cfg = obtenerConfig_();
     escribirFilas_(cfg, [fila_(ahora, ahora, 'Monitor', '—', '—', '—', 'ERROR', '—', texto, null)]);
-    MailApp.sendEmail(cfg.CORREO_ALERTAS, 'ERROR en la conciliación Wix → planillas', texto);
+    if (enProduccion_(props)) MailApp.sendEmail(cfg.CORREO_ALERTAS, 'ERROR en la conciliación Wix → planillas', texto);
   } catch (e2) { /* el propio activador también notifica la falla */ }
 }
 
@@ -472,6 +647,12 @@ function resumenTexto_(informe) {
     (t.fechasIlegibles ? ' · ' + t.fechasIlegibles + ' fechas de agenda ilegibles' : '') : '';
   return informe.formularios.map(function (f) {
     if (f.inactiva) return f.nombre + ': automatización inactiva (' + f.envios + ' envíos)';
+    if (f.tipo === 'completo') {
+      var pc = Object.keys(f.porControl).filter(function (k) { return f.porControl[k]; }).map(function (k) { return 'control ' + k + ': ' + f.porControl[k]; });
+      return f.nombre + ': ' + f.conciliados + ' de ' + f.exigibles + ' conciliados con los 7 controles' +
+        (f.sinFila ? ' · ' + f.sinFila + ' SIN FILA' : '') + (f.conDiferencias ? ' · ' + f.conDiferencias + ' con diferencias (' + pc.join(', ') + ')' : '') +
+        (f.excluidos ? ' · ' + f.excluidos + ' pruebas excluidas' : '') + (f.recientes ? ' · ' + f.recientes + ' recientes' : '');
+    }
     return f.nombre + ': ' + f.conciliados + ' de ' + f.exigibles + ' conciliados' + (f.sinFila ? ' · ' + f.sinFila + ' SIN FILA' : '') +
       (f.revisar ? ' · ' + f.revisar + ' por revisar' : '') + (f.ilegibles ? ' · ' + f.ilegibles + ' avisos ilegibles' : '') +
       (f.excluidos ? ' · ' + f.excluidos + ' pruebas excluidas' : '');
@@ -493,6 +674,7 @@ function validarConfig_(cfg) {
   cfg.AUTOMATIZACIONES.forEach(function (a) {
     if (!a.id || /^</.test(a.id)) throw new Error('Falta el ID de la automatización «' + a.nombre + '»');
     if (a.legado && !(a.legado.asuntoAviso && a.legado.columnas)) throw new Error('Falta la configuración de aviso de «' + a.nombre + '»');
+    if (a.controles && (a.controles !== 'completos' || !a.formId)) throw new Error('«' + a.nombre + '»: controles solo admite «completos» y requiere formId');
   });
   var t = cfg.TRAZABILIDAD;
   if (t) {
@@ -505,7 +687,14 @@ function validarConfig_(cfg) {
 
 /* ---------- Instalación y diagnóstico ---------- */
 
+/**
+ * Instala los activadores periódicos. Bloqueada hasta que el dueño la autorice: requiere la Propiedad del
+ * script ACTIVADORES_AUTORIZADOS = SI (se agrega a mano, solo en la etapa autorizada de la transición).
+ */
 function instalarActivadores() {
+  if (PropertiesService.getScriptProperties().getProperty('ACTIVADORES_AUTORIZADOS') !== 'SI') {
+    throw new Error('Activadores no autorizados: falta la Propiedad del script ACTIVADORES_AUTORIZADOS = SI (ENTORNO_DE_PRUEBA.md, sección 15)');
+  }
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (['conciliar', 'resumenDiario'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
@@ -535,7 +724,10 @@ function pruebaAlertaControlada() {
 /** Comprueba credenciales y permisos sin escribir nada. No muestra la clave. */
 function diagnosticoCredenciales() {
   var cfg = obtenerConfig_();
-  var salida = { clave: cfg.WIX_API_KEY ? 'configurada (' + cfg.WIX_API_KEY.length + ' caracteres)' : 'FALTA' };
+  var props = PropertiesService.getScriptProperties();
+  var salida = { clave: cfg.WIX_API_KEY ? 'configurada (' + cfg.WIX_API_KEY.length + ' caracteres)' : 'FALTA',
+                 correo: enProduccion_(props) ? 'PRODUCCION' : 'SOMBRA (sin correos)',
+                 activadores: ScriptApp.getProjectTriggers().length };
   var err = function (e) { return ocultarClave_(String(e), cfg.WIX_API_KEY).slice(0, 200); };
   try { listarEnvios_(cfg, new Date(Date.now() - 24 * 3600 * 1000)); salida.envios = 'OK'; } catch (e) { salida.envios = err(e); }
   try { obtenerAutomatizacion_(cfg, cfg.AUTOMATIZACIONES[0].id); salida.automatizaciones = 'OK'; } catch (e) { salida.automatizaciones = err(e); }
