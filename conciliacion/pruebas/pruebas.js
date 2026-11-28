@@ -243,5 +243,38 @@ m = mundoBase(); m.gmail = [
 r = ejecutar(m, 'validacionSoloLectura', configuracion(c => { c.AUTOMATIZACIONES[1].legado = { asuntoAviso: 'Nuevo envío de Reserva Cueca', columnas: { telefono: 'Telefono', fecha: 'Fecha', nombre: 'Nombre' } }; }), 7);
 check('Cuecas: 1 aviso conciliado por teléfono y fecha y 1 sin fila', form(r, 'Formularios Cuecas').conciliados === 1 && form(r, 'Formularios Cuecas').sinFila === 1, form(r, 'Formularios Cuecas'));
 
+console.log('9) Funciones ejecutables desde el editor (sin parámetros), destinatario y estado de instalación');
+const { CODIGO } = require('./simulador');
+const publicas = (CODIGO.match(/^function ([A-Za-z0-9]+)\s*\(/gm) || []).map(x => /function (\w+)/.exec(x)[1]);
+check('Funciones públicas del proyecto: las 8 de la guía', JSON.stringify(publicas.slice().sort()) === JSON.stringify(['conciliar', 'desinstalarActivadores', 'diagnosticoCredenciales', 'instalarActivadores',
+  'pruebaAlertaControlada', 'resumenDiario', 'validacion400', 'validacionSoloLectura']), publicas);
+for (const f of ['validacion400', 'validacionSoloLectura', 'diagnosticoCredenciales', 'pruebaAlertaControlada', 'resumenDiario', 'conciliar', 'desinstalarActivadores']) {
+  const w = mundoBase();
+  const rr = ejecutar(w, f, configuracion());
+  check(f + '() corre sin parámetros, sin error y sin escribir fuera de «Conciliación»', !rr.error && sinViolaciones(w), rr.error);
+}
+m = mundoBase();
+r = ejecutar(m, 'validacion400', configuracion());
+check('validacion400(): revisa 400 días, no escribe, no envía y deja un resumen legible en el registro', new Date(r.salida.desde).getTime() === new Date(AHORA).getTime() - 400 * 86400000 &&
+  m.escrituras.length === 0 && m.correos.length === 0 && Object.keys(m.props).join() === 'WIX_API_KEY' && /VALIDACIÓN DE SOLO LECTURA/.test(m.registros.join('\n')) && /5 de 5 conciliados con los 7 controles/.test(m.registros.join('\n')), m.registros);
+check('El resumen de validacion400() no contiene datos personales', !/cli-|Comuna (Uno|Dos|Tres)|Peñalol|Servicio [AB]/.test(m.registros.join('\n')));
+m = mundoBase();
+r = ejecutar(m, 'diagnosticoCredenciales', configuracion());
+check('Diagnóstico: modo SOMBRA, 0 activadores, sin autorización de activadores y solo nombres de propiedades', r.salida.correo === 'SOMBRA (sin correos)' && r.salida.activadores.length === 0 &&
+  r.salida.activadoresAutorizados === 'NO' && JSON.stringify(r.salida.propiedades) === '["WIX_API_KEY"]' && r.salida.configuracion === 'OK' && /OK/.test(r.salida.crm) && /OK/.test(r.salida.agenda), r.salida);
+check('Diagnóstico: la clave no aparece, solo su largo', JSON.stringify(r.salida).indexOf('CENTINELA') === -1 && /configurada \(\d+ caracteres\)/.test(r.salida.clave));
+m = mundoBase();
+ejecutar(m, 'pruebaAlertaControlada', configuracion()); ejecutar(m, 'pruebaAlertaControlada', configuracion());
+check('pruebaAlertaControlada() ×2: 2 correos, todos solo a CORREO_ALERTAS, y 1 fila «PRUEBA» marcada como sombra', m.correos.length === 2 && m.correos.every(c => c.para === 'alertas@prueba.invalid') &&
+  filasConc(m).filter(f => f[6] === 'PRUEBA').length === 1 && /sombra/.test(filasConc(m)[0][9]), { correos: m.correos, filas: filasConc(m) });
+for (const malo of ['a@prueba.invalid,b@otro.invalid', 'a@prueba.invalid; b@otro.invalid', 'Nombre <a@prueba.invalid>', 'sin-arroba']) {
+  const w = mundoBase();
+  const rr = ejecutar(w, 'pruebaAlertaControlada', configuracion(c => { c.CORREO_ALERTAS = malo; }));
+  check('CORREO_ALERTAS «' + malo + '» se rechaza antes de escribir o enviar', /una sola dirección/.test(rr.error || '') && w.correos.length === 0 && filasConc(w).length === 0);
+}
+m = mundoBase();
+r = ejecutar(m, 'conciliar', configuracion(c => { c.CORREO_ALERTAS = 'a@x.invalid,b@y.invalid'; }));
+check('conciliar() también se niega con varios destinatarios', /una sola dirección/.test(r.error || ''));
+
 console.log('\nResultado: ' + ok + ' de ' + total + (fallidas.length ? '\nFallidas: ' + fallidas.join(' | ') : ''));
 process.exitCode = ok === total ? 0 : 1;

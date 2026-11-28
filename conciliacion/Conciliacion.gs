@@ -52,6 +52,26 @@ function validacionSoloLectura(dias) {
   return informe;
 }
 
+/**
+ * Para ejecutar desde el editor de Apps Script, que no admite parámetros: validación de solo lectura de los
+ * últimos 400 días. No escribe filas ni propiedades y no envía correos. Deja en el registro de ejecución
+ * un resumen legible, sin datos personales, para copiarlo al chat.
+ */
+function validacion400() {
+  var informe = ejecutar_({ modo: 'validacion', dias: 400 });
+  if (!informe) { Logger.log('Otra ejecución tiene el bloqueo; volver a intentar en un minuto.'); return null; }
+  Logger.log(resumenValidacion_(informe));
+  return informe;
+}
+
+function resumenValidacion_(informe) {
+  return ['VALIDACIÓN DE SOLO LECTURA · ' + informe.ejecutado + ' · desde ' + informe.desde + ' · correo: ' + informe.correo,
+    'Automatizaciones: ' + informe.automatizaciones.map(function (a) { return a.nombre + ' ' + a.status + ' rev. ' + a.revision + (a.cambio ? ' (CAMBIO: ' + a.cambio + ')' : ''); }).join(' | '),
+    'Formularios:\n' + resumenTexto_(informe),
+    'Alertas: ' + (informe.alertas.length ? informe.alertas.join(' | ') : 'ninguna'),
+    'Advertencias: ' + (informe.advertencias.length ? informe.advertencias.join(' | ') : 'ninguna')].join('\n');
+}
+
 function ejecutar_(op) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(op.modo === 'resumen' ? 120000 : 30000)) return null;
@@ -671,6 +691,8 @@ function validarConfig_(cfg) {
   ['WIX_API_KEY', 'WIX_SITE_ID', 'REGISTRO_ID', 'PESTANA_CONCILIACION', 'CORREO_ALERTAS'].forEach(function (k) {
     if (!cfg[k] || /^</.test(String(cfg[k]))) throw new Error('Falta configurar ' + k);
   });
+  // Un solo destinatario, sin listas ni separadores: los correos van solo a la cuenta corporativa configurada.
+  if (!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(String(cfg.CORREO_ALERTAS))) throw new Error('CORREO_ALERTAS debe ser una sola dirección');
   cfg.AUTOMATIZACIONES.forEach(function (a) {
     if (!a.id || /^</.test(a.id)) throw new Error('Falta el ID de la automatización «' + a.nombre + '»');
     if (a.legado && !(a.legado.asuntoAviso && a.legado.columnas)) throw new Error('Falta la configuración de aviso de «' + a.nombre + '»');
@@ -708,12 +730,14 @@ function desinstalarActivadores() {
 
 /**
  * Prueba de extremo a extremo del canal de alertas, sin datos de clientes y sin tocar el CRM ni Wix:
- * escribe una fila «PRUEBA» en «Conciliación» y envía un correo a CORREO_ALERTAS. Ejecutarla dos veces
- * debe dejar una sola fila (idempotencia). Borrar la fila después de documentar la prueba.
+ * escribe una fila «PRUEBA» en «Conciliación» y envía un solo correo, sin copias, a CORREO_ALERTAS (una única
+ * dirección: la cuenta corporativa). Es el único correo que sale también en modo sombra, porque se ejecuta a
+ * mano. Ejecutarla dos veces debe dejar una sola fila (idempotencia). La fila se conserva como evidencia.
  */
 function pruebaAlertaControlada() {
   var cfg = obtenerConfig_();
-  validarConfig_(cfg);
+  validarConfig_(cfg);   // exige un único destinatario en CORREO_ALERTAS
+  ORIGEN_ = enProduccion_(PropertiesService.getScriptProperties()) ? ORIGEN_PRODUCCION : ORIGEN_SOMBRA;
   var ahora = new Date();
   var clave = 'prueba-alerta:' + Utilities.formatDate(ahora, 'America/Santiago', 'yyyy-MM-dd');
   escribirFilas_(cfg, [fila_(ahora, ahora, 'PRUEBA del canal de alertas', '—', '—', '—', 'PRUEBA', '—', 'Prueba controlada; no corresponde a un envío', clave)]);
@@ -727,8 +751,16 @@ function diagnosticoCredenciales() {
   var props = PropertiesService.getScriptProperties();
   var salida = { clave: cfg.WIX_API_KEY ? 'configurada (' + cfg.WIX_API_KEY.length + ' caracteres)' : 'FALTA',
                  correo: enProduccion_(props) ? 'PRODUCCION' : 'SOMBRA (sin correos)',
-                 activadores: ScriptApp.getProjectTriggers().length };
+                 destinatario: cfg.CORREO_ALERTAS,
+                 activadores: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }),
+                 activadoresAutorizados: props.getProperty('ACTIVADORES_AUTORIZADOS') === 'SI' ? 'SÍ' : 'NO',
+                 propiedades: Object.keys(props.getProperties()).sort() };   // solo los nombres, nunca los valores
   var err = function (e) { return ocultarClave_(String(e), cfg.WIX_API_KEY).slice(0, 200); };
+  try { validarConfig_(cfg); salida.configuracion = 'OK'; } catch (e) { salida.configuracion = err(e); }
+  if (cfg.TRAZABILIDAD) {
+    try { SpreadsheetApp.openById(cfg.TRAZABILIDAD.CRM_ID).getSheetByName('Cotizaciones').getLastRow(); salida.crm = 'OK (lectura)'; } catch (e) { salida.crm = err(e); }
+    try { SpreadsheetApp.openById(cfg.TRAZABILIDAD.AGENDA_ID).getSheetByName(cfg.TRAZABILIDAD.PESTANA_AGENDA).getLastRow(); salida.agenda = 'OK (lectura)'; } catch (e) { salida.agenda = err(e); }
+  }
   try { listarEnvios_(cfg, new Date(Date.now() - 24 * 3600 * 1000)); salida.envios = 'OK'; } catch (e) { salida.envios = err(e); }
   try { obtenerAutomatizacion_(cfg, cfg.AUTOMATIZACIONES[0].id); salida.automatizaciones = 'OK'; } catch (e) { salida.automatizaciones = err(e); }
   try { Gmail.Users.Messages.list('me', { q: 'subject:"Nuevo envío"', maxResults: 1 }); salida.gmail = 'OK'; } catch (e) { salida.gmail = err(e); }

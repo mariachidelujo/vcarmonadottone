@@ -63,7 +63,8 @@ function ejecutar(mundo, funcion, config, ...args) {
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null),
       setProperty: (k, v) => { props[k] = String(v); },
-      deleteProperty: k => { delete props[k]; }
+      deleteProperty: k => { delete props[k]; },
+      getProperties: () => Object.assign({}, props)
     }) },
     MailApp: { sendEmail: (para, asunto, cuerpo) => { mundo.correos.push({ para, asunto, cuerpo }); } },
     Utilities: {

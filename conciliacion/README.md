@@ -6,7 +6,7 @@ automatización. Funciona con el computador apagado y sin Claude Code abierto. R
 abierta y termina el 06-12-2026.
 
 **Estado (28-11-2026):**
-- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 51 de 51), con datos reales del 22-11 (24 de 24) y en seco con los
+- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69), con datos reales del 22-11 (24 de 24) y en seco con los
   envíos reales de Villancicos y Corporativo del 28-11 (5 de 5 y 3 de 3, sin alertas). Los controles 7 a 9 (agenda) y 12 a 16
   (calendario) son comprobaciones a pedido, no monitoreo permanente.
 - **Pendiente:** la instalación en la cuenta corporativa y la transición desde la tarea local
@@ -79,7 +79,7 @@ Permisos, credencial, frecuencia, límites, desinstalación y resultados esperad
 | P0 | El propietario crea la clave de API de Wix (envíos de formularios y lectura de automatizaciones) y la guarda en Propiedades del script como `WIX_API_KEY`. **Nunca en el chat, el código, el Registro ni el repositorio** | La clave está en Propiedades | — |
 | P1 | Copiar `Conciliacion.gs`, `appsscript.json` y `Config.gs` (desde el ejemplo, con los ID del Registro N.º 152 y 154). Para los formularios antiguos, dejar `legado` solo si ya se resolvió la decisión 31 | El proyecto guarda sin errores | — |
 | P2 | Ejecutar `diagnosticoCredenciales()` | `envios`, `automatizaciones`, `gmail` y `registro` en «OK» | No |
-| P3 | Ejecutar `validacionSoloLectura(400)` y comparar con la conciliación local (Registro N.º 252 a 254) | Villancicos 5 de 5 (2 mediciones excluidas) y Corporativo 3 de 3, con los 7 controles y sin alertas; General sin envíos sin fila desde la creación de su automatización; las 7 automatizaciones sin cambios (5 ACTIVE y 2 INACTIVE, cuenta corporativa). Cuecas y Boleros no se evalúan (sección «Límites»). Trazabilidad: los controles 7 a 9 según la agenda del día | No |
+| P3 | Ejecutar `validacion400()` (sin parámetros, para el editor) y comparar con la conciliación local (Registro N.º 252 a 254) | Villancicos 5 de 5 (2 mediciones excluidas) y Corporativo 3 de 3, con los 7 controles y sin alertas; General sin envíos sin fila desde la creación de su automatización; las 7 automatizaciones sin cambios (5 ACTIVE y 2 INACTIVE, cuenta corporativa). Cuecas y Boleros no se evalúan (sección «Límites»). Trazabilidad: los controles 7 a 9 según la agenda del día | No |
 | P4 | Comprobar que P2 y P3 no escribieron nada | Mismas filas en «Conciliación»; Propiedades solo con `WIX_API_KEY`; ningún correo | — |
 | P5 | Ejecutar `pruebaAlertaControlada()` dos veces | 1 fila «PRUEBA» y 2 correos en la bandeja de entrada corporativa (no en spam). Borrar la fila después | Solo «Conciliación» |
 | P6 | Con autorización: Propiedad `ACTIVADORES_AUTORIZADOS = SI`, ejecutar `instalarActivadores()` **en modo sombra** y, a los 30 minutos, revisar el registro de ejecuciones | Ejecución correcta, `LATIDO` reciente, filas «sombra» y ningún correo | Solo «Conciliación» |
@@ -155,7 +155,8 @@ clientes; termina con código 0 solo si todo pasa).
 | Escrituras: CRM (Clientes, Cotizaciones, Reservas, Pagos, Control), agenda, planilla antigua y pestaña Registro idénticos; solo «Conciliación» y propiedades técnicas; última ejecución registrada; latido idempotente | 10 de 10 |
 | Activadores bloqueados sin `ACTIVADORES_AUTORIZADOS = SI` | 2 de 2 |
 | Formulario antiguo (emparejamiento por aviso) | 1 de 1 |
-| **Total** | **51 de 51** |
+| Editor (28-11, segunda tanda): las 8 funciones públicas corren sin parámetros; `validacion400()` revisa 400 días sin escribir y deja un resumen sin datos personales; el diagnóstico informa el modo, los activadores y solo los nombres de las propiedades; `pruebaAlertaControlada()` envía solo a `CORREO_ALERTAS`; se rechazan destinatarios múltiples o con nombre | 18 de 18 |
+| **Total** | **69 de 69** |
 | Regresión con datos reales del 22-11 (fuera del repositorio; en modo producción) | 24 de 24 |
 | Regresión: clave centinela 7 de 7, trazabilidad 17 de 17, calendario 18 de 18 | Sin cambios |
 | En seco con los envíos reales de Villancicos y Corporativo del 28-11 (fuera del repositorio) | 5 de 5 y 3 de 3; 0 alertas, 0 escrituras, 0 correos |

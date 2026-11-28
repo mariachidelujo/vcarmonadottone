@@ -135,67 +135,91 @@ ante 429.
 - **Error en la prueba:** detenerse, copiar el mensaje del registro de ejecución (no contiene la clave) y
   documentarlo en el Registro.
 
-## 11. Instalación en la cuenta corporativa, paso a paso (sin activadores)
+## 11. Instalación en la cuenta corporativa: procedimiento definitivo (sin activadores)
 
-La cuenta **artistasadomiciliochile@gmail.com** es la propietaria definitiva del proyecto, de sus activadores y de
-sus correos. La cuenta personal no se usa para el proyecto en ningún paso. La única excepción es la clave de Wix, que solo
-puede generar el propietario de la cuenta de Wix (paso 5).
+**Propietaria única del proyecto:** artistasadomiciliochile@gmail.com. La cuenta personal no participa, salvo en
+la parte A: la clave de Wix solo la puede generar el propietario de la cuenta de Wix.
 
-1. **Navegador separado para la cuenta corporativa.** Abrir un perfil nuevo de Chrome (o una ventana privada)
-   e iniciar sesión **solo** con artistasadomiciliochile@gmail.com. Comprobar en myaccount.google.com →
-   Seguridad que la verificación en 2 pasos esté activada.
-2. **Crear el proyecto.** En script.google.com: «Nuevo proyecto», con el nombre «Conciliación Wix → planillas».
-   En ⚙ Configuración del proyecto:
-   - Zona horaria: America/Santiago.
+**Lo que ya dejó hecho Claude** (no requiere al titular):
+- Paquete de 2 archivos: `appsscript.json` y `Conciliacion.gs`. Este último es un archivo único con
+  `Conciliacion.gs`, `Trazabilidad.gs` y el `Config.gs` real; no contiene la clave y no está en el repositorio.
+- Sintaxis y configuración verificadas; ninguna función ni variable duplicada.
+- Las 8 funciones del editor se ejecutan sin parámetros.
+- El Registro, el CRM y la agenda pertenecen a la cuenta corporativa (comprobado el 28-11), así que no hay que
+  compartir nada.
+
+**Parte A · Clave de Wix (titular de la cuenta de Wix, unos 3 minutos)**
+1. Abrir el [Administrador de claves de API](https://manage.wix.com/account/api-keys) → «Generar clave de API».
+2. Nombre: «Conciliación Apps Script (cuenta corporativa)». Acceso a sitios: **solo Artistasadomicilio**.
+3. Permisos:
+   - Formularios de Wix: gestión de envíos. Es el mínimo, porque no existe la lectura sola.
+   - Automatizaciones: lectura.
+   - Ningún otro.
+4. Copiar la clave (⌘C) para pegarla en el paso B5. No pegarla en ningún otro lugar.
+
+**Parte B · Proyecto (cuenta corporativa, unos 7 minutos)**
+1. **Sesión limpia.** Abrir una ventana privada de Chrome (⇧⌘N) e iniciar sesión solo con
+   artistasadomiciliochile@gmail.com.
+2. **Crear el proyecto.** En script.google.com → «Nuevo proyecto». Cambiar el título «Proyecto sin título» por
+   «Conciliación Wix → planillas».
+3. **Configuración.** En ⚙ Configuración del proyecto:
    - Marcar «Mostrar el archivo de manifiesto "appsscript.json" en el editor».
-3. **Copiar los archivos**, uno por archivo del editor, con el mismo nombre:
-   - `appsscript.json`, que reemplaza todo su contenido.
-   - `Conciliacion.gs` y `Trazabilidad.gs`, desde este repositorio (rama `claude/bold-darwin-p0pdfd`).
-   - `Config.gs`, el que entrega Claude fuera del repositorio. No contiene la clave.
-   - Borrar el archivo `Código.gs` vacío y guardar. `Calendario.gs` no se copia (etapa 2 del calendario).
-4. **Servicio avanzado Gmail:** Editor → Servicios (+) → «Gmail API» v1, con el identificador `Gmail`. Ya
-   queda declarado en el manifiesto.
-5. **Clave de Wix (propietario de la cuenta de Wix, en su propio navegador):**
-   1. Abrir el [Administrador de claves de API](https://manage.wix.com/account/api-keys) → «Generar clave de API».
-   2. Nombre: «Conciliación Apps Script (cuenta corporativa)».
-   3. Acceso a sitios: **solo** Artistasadomicilio, no todos los sitios de la cuenta.
-   4. Permisos:
-      - Formularios de Wix: gestión de envíos. Es el mínimo disponible, porque no existe la lectura sola.
-      - Automatizaciones: lectura.
-      - Nada más: ni contactos, ni sitio, ni pagos, ni tienda.
-   5. Copiar la clave **una sola vez**.
-6. **Guardar la clave.** En el proyecto, con la cuenta corporativa: ⚙ Configuración del proyecto → Propiedades del
-   script → «Agregar propiedad del script» → Propiedad `WIX_API_KEY`, Valor = la clave → Guardar.
-   - No pegarla en el chat, en un correo, en `Config.gs`, en el Registro ni en el repositorio.
-   - No agregar todavía `MODO` ni `ACTIVADORES_AUTORIZADOS`.
-7. **Aprobar los permisos.** En el editor, elegir la función `diagnosticoCredenciales` → Ejecutar → «Revisar
-   permisos» → elegir artistasadomiciliochile@gmail.com. Google avisará que la aplicación no está verificada,
-   porque es un proyecto propio: «Configuración avanzada» → «Ir a Conciliación Wix → planillas». Deben aparecer
-   solo estos 5 permisos: ver y administrar las hojas de cálculo; ver los correos (solo lectura); conectarse a
-   un servicio externo; enviar correo como usted; y administrar activadores. **Si aparece otro, detenerse.**
-8. **Resultado esperado de `diagnosticoCredenciales()`** (registro de ejecución):
-   - `clave`: «configurada (N caracteres)».
-   - `correo`: «SOMBRA (sin correos)».
-   - `activadores`: 0.
-   - `envios`, `automatizaciones`, `gmail` y `registro`: «OK».
-   - Copiar al chat solo ese resultado: no contiene la clave.
-9. **Accesos que ya existen** (comprobados el 23-11 y el 26-11):
-   - La cuenta corporativa es propietaria del Registro, del CRM y de la agenda.
-   - No hay que compartir nada nuevo.
-10. **Seguir con P3 a P5b** de la sección siguiente. `instalarActivadores()` se niega a correr mientras no exista
-    `ACTIVADORES_AUTORIZADOS = SI` (sección 15, etapa 4).
+   - Zona horaria: «(GMT-03:00) Santiago».
+4. **Pegar los 2 archivos.** En ‹› Editor:
+   - En `appsscript.json`: ⌘A y pegar el archivo `appsscript.json`.
+   - En `Código.gs`: ⌘A y pegar el archivo `Conciliacion.gs`.
+   - Guardar con ⌘S.
+   - El manifiesto activa por sí solo el servicio avanzado Gmail.
+5. **Guardar la clave.** En ⚙ Configuración → Propiedades del script → «Agregar propiedad del script»:
+   - Propiedad `WIX_API_KEY`; Valor: pegar la clave (⌘V).
+   - «Guardar propiedades del script».
+   - **No agregar ninguna otra propiedad:** sin `MODO` el proyecto queda en sombra y sin `ACTIVADORES_AUTORIZADOS`
+     no puede instalar activadores.
+6. **Permisos.** En ‹› Editor, elegir `diagnosticoCredenciales` en la lista de funciones → «Ejecutar» → «Revisar
+   permisos» → artistasadomiciliochile@gmail.com.
+   - Aparecerá «Google no verificó esta aplicación», porque es un proyecto propio: «Configuración avanzada» → «Ir a
+     Conciliación Wix → planillas (no seguro)» → «Permitir».
+   - Deben pedirse solo 5 permisos: hojas de cálculo; ver correos (solo lectura); conectarse a un servicio externo;
+     enviar correo en su nombre; y administrar activadores. **Si aparece otro, cancelar y avisar.**
+7. **Ejecutar, en este orden, eligiendo cada función y pulsando «Ejecutar»:**
+   1. `diagnosticoCredenciales`.
+   2. `validacion400`.
+   3. `pruebaAlertaControlada`, una sola vez.
+   4. `resumenDiario`, una sola vez.
+8. **Copiar al chat:**
+   - El «Registro de ejecución» de `diagnosticoCredenciales` y de `validacion400`. No contienen la clave ni datos
+     personales.
+   - El ID del script: ⚙ Configuración → ID del script.
+   - Si llegó el correo «PRUEBA — canal de alertas…» a la bandeja corporativa, y si fue a spam.
+
+**Resultado esperado de `diagnosticoCredenciales`:**
+- `clave`: «configurada (N caracteres)».
+- `correo`: «SOMBRA (sin correos)».
+- `destinatario`: artistasadomiciliochile@gmail.com.
+- `activadores`: `[]`; `activadoresAutorizados`: «NO»; `propiedades`: `["WIX_API_KEY"]`.
+- `configuracion`, `envios`, `automatizaciones`, `gmail` y `registro`: «OK»; `crm` y `agenda`: «OK (lectura)».
+- Si `gmail` dice «Gmail is not defined»: Editor → Servicios (+) → «Gmail API» → Agregar, y repetir.
+
+**Qué escribe cada función en esta etapa:**
+
+| Función | Escribe | Correo |
+|---|---|---|
+| `diagnosticoCredenciales` | Nada | No |
+| `validacion400` | Nada | No |
+| `pruebaAlertaControlada` | 1 fila «PRUEBA» en «Conciliación», que se conserva como evidencia | 1, solo a `CORREO_ALERTAS` (la cuenta corporativa, que se lo envía a sí misma; sin copias) |
+| `resumenDiario` | Filas de resumen y del latido en «Conciliación», con origen «sombra»; propiedades técnicas | **No** |
 
 ## 12. Secuencia de prueba y resultados esperados
 
 | Paso | Acción | Resultado esperado |
 |---|---|---|
-| P0 | El propietario crea la clave y la guarda en Propiedades | `WIX_API_KEY` presente |
-| P1 | Copiar los archivos y guardar | Proyecto sin errores de sintaxis |
-| P2 | `diagnosticoCredenciales()` | Lo indicado en la sección 11, paso 8 |
-| P3 | `validacionSoloLectura(400)` | Villancicos: 7 envíos, 2 mediciones excluidas y 5 de 5 conciliados con los 7 controles. Corporativo: 3 de 3. Las pruebas E2E del 27-11 están en la papelera y, si aparecieran, quedan excluidas por ID. General: ningún envío sin fila desde la creación de su automatización (16-10). Las 7 automatizaciones sin cambios: General, Cuecas, Boleros, Villancicos y Corporativo ACTIVE; Mariachis Santiago y Mariachi Vip INACTIVE; cuenta corporativa. Cuecas y Boleros: sin evaluación de envíos (sección 14). Trazabilidad: los controles 7 a 9 según la agenda del día. `alertas`: ninguna. Comparar con la última fila de la tarea local en «Conciliación» |
-| P4 | Revisar «Conciliación» y Propiedades | Sin filas nuevas y solo `WIX_API_KEY` |
-| P5 | `pruebaAlertaControlada()` 2 veces | 1 fila «PRUEBA» y 2 correos en la bandeja corporativa (este correo sale también en modo sombra, porque la prueba es manual). Borrar la fila después |
-| P5b | `resumenDiario()` 1 vez | Filas de resumen por formulario y la fila «Monitor (latido diario)» con «correo: SOMBRA (sin correos)». **Ningún correo.** Claude lo verifica leyendo el Registro |
+| P0 | Parte A y paso B5 | `WIX_API_KEY` presente |
+| P1 | Pasos B1 a B4 | Proyecto sin errores de sintaxis |
+| P2 | `diagnosticoCredenciales` | Lo indicado en la sección 11 |
+| P3 | `validacion400` | Villancicos 5 de 5 con los 7 controles (2 mediciones excluidas); Corporativo 3 de 3; General sin envíos sin fila desde la creación de su automatización; las 7 automatizaciones sin cambios (5 ACTIVE y 2 INACTIVE, cuenta corporativa); Cuecas y Boleros sin evaluación de envíos (sección 14); alertas: ninguna, salvo las de trazabilidad (controles 7 a 9) que correspondan a la agenda del día. Claude lo compara con la última ejecución de la tarea local y con los envíos recibidos entre ambas |
+| P4 | Claude revisa «Conciliación» | Sin filas nuevas por P2 y P3 |
+| P5 | `pruebaAlertaControlada` | 1 fila «PRUEBA» y 1 correo en la bandeja corporativa |
+| P5b | `resumenDiario` | Filas de resumen de General, Villancicos y Corporativo; filas de trazabilidad si las hay; y «Monitor (latido diario)» con «correo: SOMBRA (sin correos)». Ningún correo |
 
 Los activadores (P6) y el paralelo (P7) se hacen solo con la autorización de la sección 15.
 
@@ -204,8 +228,8 @@ Los activadores (P6) y el paralelo (P7) se hacen solo con la autorización de la
 | Tarea | Quién | Por qué |
 |---|---|---|
 | Código, `Config.gs` real, pruebas y documentación | Claude, instancia en la nube (hecho) | No requiere credenciales |
-| Pasos 1 a 4 y 6 a 8 de la sección 11 | Propietario, con la cuenta corporativa | Claude no tiene acceso a esa cuenta ni a script.google.com |
-| Paso 5 (clave de Wix) | Propietario de la cuenta de Wix | Solo el propietario o un copropietario puede generar claves |
+| Parte B de la sección 11 | Propietario, con la cuenta corporativa | Las conexiones de Claude actúan como la cuenta personal y no tienen acceso a script.google.com ni a la API de Apps Script; crear el proyecto desde ellas lo dejaría con la cuenta personal como propietaria |
+| Parte A (clave de Wix) | Propietario de la cuenta de Wix | Solo el propietario o un copropietario puede generar claves |
 | Ejecutar P2 a P5b y copiar al chat solo los resultados | Propietario | Las funciones corren en su proyecto |
 | Verificar P3 a P5b contra el CRM, la agenda, Wix y «Conciliación» | Claude | Tiene lectura de esas fuentes |
 | Comparar con la tarea local y preparar cada autorización de la sección 15 | Claude | — |
