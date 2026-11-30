@@ -126,7 +126,7 @@ function ejecutar(mundo, funcion, config, ...args) {
   };
   ctx.obtenerConfig_ = () => Object.assign({ WIX_API_KEY: props.WIX_API_KEY }, config);
   vm.createContext(ctx);
-  vm.runInContext(CODIGO, ctx);
+  vm.runInContext(mundo.codigo || CODIGO, ctx);   // mundo.codigo: probar un paquete de instalación tal cual
   let salida = null, error = null;
   try { salida = ctx[funcion](...args); } catch (e) { error = String(e && e.message || e); }
   return { salida, error, ctx };
