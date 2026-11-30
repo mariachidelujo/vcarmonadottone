@@ -69,6 +69,9 @@ function ejecutar(mundo, funcion, config, ...args) {
     MailApp: { sendEmail: (para, asunto, cuerpo) => { mundo.correos.push({ para, asunto, cuerpo }); } },
     Utilities: {
       formatDate: formatear, sleep() {},
+      // Como en Apps Script: bytes con signo (-128 a 127).
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, texto, cs) => Array.from(require('crypto').createHash(alg).update(String(texto), cs).digest()).map(b => (b > 127 ? b - 256 : b)),
       base64DecodeWebSafe: s => Buffer.from(s, 'base64url'),
       newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') })
     },

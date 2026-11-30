@@ -15,6 +15,8 @@
  *     los envíos del formulario, sin filtro de fecha, pasan los 7 controles de la conciliación local
  *     (Registro N.º 252): 1 envío legible, 2 fecha de recepción, 3 fila en Clientes, 4 fila en Cotizaciones,
  *     5 vínculo cliente–cotización, 6 sin duplicados y 7 datos esenciales (servicio, fecha del evento y comuna).
+ *   - Trazabilidad de la agenda (Trazabilidad.gs, versión 3.2): los avisos de los controles 8 y 9 identifican cada
+ *     evento por fecha, hora y valor normalizados, no por su número de fila (Propiedad TRAZ_EVENTOS).
  *
  * Modos: conciliar() cada 30 min; resumenDiario() a las 08:30; validacionSoloLectura(dias) no escribe
  * nada, no envía correos y no cambia el estado: devuelve un informe para revisar antes de instalar.
@@ -130,10 +132,23 @@ function ejecutar_(op) {
     });
 
     // Controles 7 a 9 de trazabilidad (Trazabilidad.gs): solo en el resumen diario y en la validación.
+    // Los avisos de los controles 8 y 9 se deciden por el estado TRAZ_EVENTOS (eventos por fecha, hora y valor),
+    // no por el número de fila; sus claves son correlativas y nunca se repiten.
+    var estadoTraz = null;
     if (op.modo !== 'normal' && cfg.TRAZABILIDAD) {
       try {
-        var traz = controlesAgenda_(cfg);
+        var previoTraz = null;
+        try { previoTraz = leerJson_(props, 'TRAZ_EVENTOS', null); } catch (eP) {
+          informe.advertencias.push('TRAZ_EVENTOS ilegible: se reconstruye (los eventos pendientes se avisan una vez más)');
+        }
+        if (!previoTraz || typeof previoTraz !== 'object' || typeof previoTraz.p !== 'object') previoTraz = { seq: 0, p: {} };
+        // El correlativo nunca baja del mayor ya avisado: si el estado se pierde, las claves nuevas no coinciden
+        // con claves anteriores y ningún aviso queda en silencio.
+        previoTraz.seq = Math.max(Number(previoTraz.seq) || 0, correlativoMaximo_(alertados));
+        var traz = controlesAgenda_(cfg, previoTraz);
         informe.trazabilidad = traz.resumen;
+        estadoTraz = traz.estado;
+        traz.advertencias.forEach(function (w) { informe.advertencias.push(w); });
         traz.alertas.forEach(function (al) {
           if (alertados.indexOf(al.clave) !== -1) return;
           alertados.push(al.clave);
@@ -165,6 +180,7 @@ function ejecutar_(op) {
     // Orden: filas (idempotentes por clave) → estado → correo. Si el correo falla, la fila ya existe.
     if (filas.length) escribirFilas_(cfg, filas);
     guardarJson_(props, 'ALERTADOS', alertados.slice(-MAX_ALERTADOS));
+    if (estadoTraz) guardarJson_(props, 'TRAZ_EVENTOS', estadoTraz);
     guardarJson_(props, 'FILAS_USADAS', usados);
     if (lectura.completo) props.setProperty('ULTIMA_REVISION', ahora.toISOString());
     contar_(props, 'EJECUCIONES');
@@ -664,7 +680,8 @@ function resumenTexto_(informe) {
   var traz = t ? '\nTrazabilidad agenda ↔ CRM: control 7: ' + t.control7 + ' · control 8: ' + t.control8 + ' · control 9: ' + t.control9 +
     ' · excepciones aplicadas: ' + t.excepcionesAplicadas +
     (t.excepcionesSinFila && t.excepcionesSinFila.length ? ' · excepciones sin fila en la agenda (revisar): ' + t.excepcionesSinFila.join(', ') : '') +
-    (t.fechasIlegibles ? ' · ' + t.fechasIlegibles + ' fechas de agenda ilegibles' : '') : '';
+    (t.fechasIlegibles ? ' · ' + t.fechasIlegibles + ' fechas de agenda ilegibles' : '') +
+    (t.eventosCoincidentes ? ' · ' + t.eventosCoincidentes + ' grupos de eventos con la misma fecha, hora y valor' : '') : '';
   return informe.formularios.map(function (f) {
     if (f.inactiva) return f.nombre + ': automatización inactiva (' + f.envios + ' envíos)';
     if (f.tipo === 'completo') {

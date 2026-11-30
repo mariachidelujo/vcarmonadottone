@@ -117,7 +117,7 @@ function check(nombre, cond, extra) {
 }
 const form = (r, nombre) => r.salida.formularios.find(f => f.nombre === nombre);
 const filasConc = m => m.libros[REGISTRO][0].filas.slice(1);
-const PROPS_PERMITIDAS = /^(WIX_API_KEY|MODO|ALERTADOS|FILAS_USADAS|ULTIMA_REVISION|EJECUCIONES|ERRORES|LATIDO|ULTIMO_ERROR|ULTIMA_EJECUCION|BASE_.+)$/;
+const PROPS_PERMITIDAS = /^(WIX_API_KEY|MODO|ALERTADOS|FILAS_USADAS|ULTIMA_REVISION|EJECUCIONES|ERRORES|LATIDO|ULTIMO_ERROR|ULTIMA_EJECUCION|TRAZ_EVENTOS|BASE_.+)$/;
 const sinViolaciones = m => m.violaciones.length === 0 && m.escrituras.every(e => e.libro === REGISTRO && e.hoja === 'Conciliación');
 
 console.log('1) Línea base del Registro N.º 252 a 254 (validación de solo lectura)');

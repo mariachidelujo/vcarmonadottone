@@ -126,8 +126,8 @@ ante 429.
 
 - **Desinstalar:**
   1. Ejecutar `desinstalarActivadores()`.
-  2. Borrar las Propiedades del script: `WIX_API_KEY`, `ALERTADOS`, `FILAS_USADAS`, `BASE_*`, `LEGADO_*`,
-     `ULTIMA_REVISION`, `LATIDO`, `EJECUCIONES`, `ERRORES` y `ULTIMO_ERROR`.
+  2. Borrar las Propiedades del script: `WIX_API_KEY`, `MODO`, `ALERTADOS`, `TRAZ_EVENTOS`, `FILAS_USADAS`, `BASE_*`,
+     `LEGADO_*`, `ULTIMA_REVISION`, `ULTIMA_EJECUCION`, `LATIDO`, `EJECUCIONES`, `ERRORES` y `ULTIMO_ERROR`.
   3. Revocar la clave en Wix.
   4. Retirar el acceso del proyecto en la cuenta de Google (Seguridad → apps con acceso a la cuenta).
 - **Efecto:** no quedan cambios en Wix, en el CRM ni en las planillas. Las filas que el script haya escrito
@@ -268,9 +268,44 @@ comprobarlo sin acceso al correo corporativo.
 | 5. Verificar registros, horarios y alertas | Al menos 2 resúmenes diarios en sombra (08:30), con el Mac apagado | Una fila de latido por día; filas con origen «sombra»; alertas iguales a las de la tarea local; 0 errores; ningún correo de Apps Script | — |
 | 6. Cambio de sistema | El mismo día: el propietario desactiva la tarea local en el Mac y pone `MODO = PRODUCCION` | El siguiente resumen llega por correo desde Apps Script y la tarea local ya no escribe filas | **Pendiente** (antes del 06-12, fecha en que la tarea local termina sola) |
 
+- **Requisito previo de la etapa 4:** reinstalar la versión 3.2 (sección 16), para que las etapas 4 y 5 prueben el
+  mismo código que pasará a producción. `MODO = SOMBRA` equivale a no tener `MODO`: solo `PRODUCCION` envía correos.
 - **Al pasar a producción:** las incidencias detectadas en sombra ya quedaron marcadas en `ALERTADOS` y no se
   vuelven a enviar, porque la tarea local ya las avisó. Si alguna solo la vio Apps Script, se revisa en la etapa 5.
 - **Recuperación:**
   - Ante cualquier problema en las etapas 4 a 6: `desinstalarActivadores()` (o borrar `MODO`, para volver a la
     sombra) y reactivar la tarea local si ya se había desactivado.
   - Ningún paso modifica Wix, el CRM, la agenda ni los permisos de usuarios.
+
+## 16. Reinstalación de la versión 3.2 (requisito previo de la etapa 4)
+
+**Qué cambia:** solo los avisos de los controles 8 y 9 de la agenda. `Trazabilidad.gs` identifica cada evento por
+fecha, hora y valor normalizados, no por su número de fila (README, «Identificación de los avisos de agenda»), y
+`Conciliacion.gs` lee y guarda ese estado en la Propiedad `TRAZ_EVENTOS`. No cambian `Config.gs`, `appsscript.json`,
+los formularios, las automatizaciones, los correos, `MODO` ni los activadores.
+
+**Efecto esperado y aceptado (autorización del 30-11-2026):** como `TRAZ_EVENTOS` todavía no existe, el primer
+`resumenDiario` registra una vez más los eventos pendientes de la agenda con su nueva identificación, solo como filas
+en sombra y sin correo. `ALERTADOS` conserva sus claves y solo recibe las nuevas.
+
+**Pasos** (cuenta artistasadomiciliochile@gmail.com, proyecto existente «Conciliación Wix → planillas»):
+1. **Antes de cambiar nada:** confirmar en el editor que el archivo instalado coincide con el paquete v3.1 (huella del
+   Registro N.º 266). Confirmar también `MODO = SOMBRA`, 0 activadores y la lista de nombres de Propiedades. No modificar
+   `ALERTADOS`.
+2. Reemplazar todo el contenido del archivo de código por el paquete v3.2 y guardar. Recargar el editor y comprobar que
+   el contenido coincide byte por byte con el paquete (huella del Registro). `appsscript.json` debe seguir igual.
+3. `diagnosticoCredenciales`: mismo resultado que en el N.º 267 (todos los accesos correctos, modo sombra, 0 activadores).
+4. `validacion400`: mismos resultados de formularios y automatizaciones que en el N.º 267. En la agenda, los mismos
+   pendientes, con texto de la forma «Agenda, fila 116 (27-11-2026 12:00, $130.000): evento sin ID de reserva ni
+   excepción». No escribe nada.
+5. `resumenDiario`, **una sola vez**: los resúmenes de General, Villancicos y Corporativo; una fila «Trazabilidad ·
+   control 8» por evento pendiente, con clave `[traz:8:AAAA-MM-DD|HH:MM|valor#n]`; y el latido, si es el primero del día.
+   Ningún correo. Después aparece la Propiedad `TRAZ_EVENTOS`, y `ALERTADOS` contiene las claves anteriores más las
+   nuevas.
+6. **No** volver a ejecutar `pruebaAlertaControlada` (el canal de correo ya quedó probado en el N.º 269).
+7. Comprobar que siguen 0 activadores y `MODO = SOMBRA`, y que Clientes, Cotizaciones y la agenda no cambiaron.
+8. Si cualquier resultado difiere, detenerse y describirlo sin datos personales.
+
+**Reversión:** pegar de nuevo el paquete v3.1 desde Drive (carpeta Respaldos, «INSTALACIÓN APPS SCRIPT —
+Conciliacion.gs (paquete b1e1bf0, sin clave)») y guardar. La v3.1 ignora `TRAZ_EVENTOS` y sigue reconociendo sus propias
+claves en `ALERTADOS`, así que no repite avisos. No hace falta borrar nada; si se quiere, `TRAZ_EVENTOS` se puede borrar.

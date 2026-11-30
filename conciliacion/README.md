@@ -1,17 +1,19 @@
-# Conciliación autónoma Wix → planillas (versión 3: lista para instalar, sin activadores)
+# Conciliación autónoma Wix → planillas (versión 3.2: instalada en sombra, sin activadores)
 
 Monitor que comprueba que cada solicitud enviada en Wix tenga su fila en la planilla que escribe su
 automatización. Funciona con el computador apagado y sin Claude Code abierto. Reemplaza la tarea local
 `conciliacion-artistas-wix` (Registro N.º 122, 125, 253 y 254), que solo corre con la aplicación de escritorio
 abierta y termina el 06-12-2026.
 
-**Estado (28-11-2026):**
-- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69), con datos reales del 22-11 (24 de 24) y en seco con los
-  envíos reales de Villancicos y Corporativo del 28-11 (5 de 5 y 3 de 3, sin alertas). Los controles 7 a 9 (agenda) y 12 a 16
-  (calendario) son comprobaciones a pedido, no monitoreo permanente.
-- **Pendiente:** la instalación en la cuenta corporativa y la transición desde la tarea local
-  ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), secciones 11 y 15). No hay ningún activador instalado, e
-  `instalarActivadores()` se niega a correr sin una autorización explícita.
+**Estado (30-11-2026):**
+- **Instalada** en la cuenta corporativa (proyecto «Conciliación Wix → planillas», Registro N.º 266 a 270), en modo
+  sombra y sin activadores. Las etapas 1 a 3 de la transición quedaron cerradas en el N.º 270.
+- **Versión 3.2 (preparada, por reinstalar):** los avisos de los controles 8 y 9 de la agenda identifican cada evento por
+  fecha, hora y valor, no por su número de fila (sección «Identificación de los avisos de agenda»).
+- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69, y `pruebas/trazabilidad.js`, 57 de 57), con datos reales
+  del 22-11 (24 de 24) y en la cuenta corporativa el 29-11 (Villancicos 5 de 5, Corporativo 3 de 3, General 26 de 26).
+- **Pendiente:** la reinstalación de la versión 3.2 y las etapas 4 a 6 ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md),
+  secciones 15 y 16), cada una con autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
 
 ## Modos de correo
 
@@ -48,6 +50,18 @@ por buena equivocadamente.
   Por eso en `Config.gs` su `legado` va comentado: Apps Script solo vigila el estado de sus automatizaciones,
   no sus envíos. Se activa cuando se resuelva la decisión 31.
 - La solución de fondo es migrar esos dos formularios a Wix Forms nuevo, que entrega un ID por envío (decisión 51).
+
+## Identificación de los avisos de agenda (controles 8 y 9, versión 3.2)
+
+| Tema | Comportamiento |
+|---|---|
+| Identidad de un evento | Fecha, hora y valor normalizados: `2026-11-27|12:00|130000`. Sin datos personales; una hora o fecha sin formato se reemplaza por una huella SHA-256 corta |
+| Número de fila | Solo para ubicar el evento en el texto («fila 116»). Ordenar, insertar o borrar filas no repite avisos |
+| Formatos equivalentes | «3/12», «03/12», «03-12-2026», «2026-12-03» y «3/12/26»; «19:00», «19:00:00», «7:00 PM», «19.00 hrs» y «19h»; «200000», «$200.000», «200.000,00» y «$ 200.000 CLP» |
+| Eventos distintos con la misma fecha, hora y valor | No se fusionan: se cuentan y cada evento nuevo tiene su aviso, con un correlativo que nunca se repite (`…#7`). Una excepción `EXC-` cubre un solo evento |
+| Un evento recibe su ID y otro igual se agrega entre dos revisiones | Aviso «posible evento nuevo»: se prefiere un aviso de más a uno silenciado |
+| Estado | Propiedad `TRAZ_EVENTOS`: identidades y conteos de los eventos pendientes. `ALERTADOS` solo recibe claves nuevas; nunca se borra ni se reinicia. Si `TRAZ_EVENTOS` se pierde, los pendientes se avisan una vez más con claves nuevas |
+| Límite | Si una fila sin ID cambia de cliente sin cambiar fecha, hora ni valor, sigue siendo el mismo evento para este control, porque no lee datos personales. El conteo del resumen diario la sigue mostrando |
 
 ## Revisión de seguridad y robustez
 
@@ -160,6 +174,24 @@ clientes; termina con código 0 solo si todo pasa).
 | Regresión con datos reales del 22-11 (fuera del repositorio; en modo producción) | 24 de 24 |
 | Regresión: clave centinela 7 de 7, trazabilidad 17 de 17, calendario 18 de 18 | Sin cambios |
 | En seco con los envíos reales de Villancicos y Corporativo del 28-11 (fuera del repositorio) | 5 de 5 y 3 de 3; 0 alertas, 0 escrituras, 0 correos |
+
+**Pruebas del 30-11-2026** (versión 3.2: identificación estable de los avisos de agenda). Ejecutar desde la raíz del
+repositorio: `node conciliacion/pruebas/trazabilidad.js` (fechas, horas y valores reales de la agenda al 29-11, sin datos
+personales; las columnas personales llevan valores sintéticos que se verifica que nunca aparecen).
+
+| Prueba | Resultado |
+|---|---|
+| Agenda real del 29-11: controles 7 = 0, 8 = 4 (filas 116, 118, 122 y 124), 9 = 0; EXC-2026-003 aplicada y EXC-2026-004 sin fila; claves sin número de fila; sin datos personales | 5 de 5 |
+| Migración desde la v3.1: las 4 alertas se registran una vez más en sombra, sin correos; `ALERTADOS` conserva las 4 claves antiguas; no se repiten en el siguiente resumen | 6 de 6 |
+| Orden invertido y mezclado, filas insertadas y fila borrada: 0 avisos repetidos | 5 de 5 |
+| Formatos equivalentes de fecha, hora y valor, en la agenda y en las excepciones; hora sin formato; fechas inválidas; huella | 8 de 8 |
+| Eventos coincidentes: 2 avisos distintos; un tercero se avisa; igual a uno ya avisado; reemplazo entre revisiones («posible evento nuevo»); resuelto y luego otro igual; borrado y luego otro igual; una excepción cubre un solo evento; excepción sobrante | 11 de 11 |
+| Cambio de valor, control 9 (clave por contenido, reordenación, ID repetido) y borrado de un ID (controles 7 y 8) | 5 de 5 |
+| Producción tras la migración: agenda reordenada sin correos de alerta; un evento nuevo = 1 correo sin datos personales; claves antiguas conservadas | 3 de 3 |
+| Validación sin escrituras; `conciliar` no toca la agenda; estado ilegible o borrado (se reconstruye sin reutilizar claves); agenda inaccesible; 400 eventos (estado bajo 9 KB) | 8 de 8 |
+| Regresión de los controles 7 a 9 (excepción cerrada y anulada, sufijos, reserva sin fila, fecha ilegible, filas históricas, «PREVIO») | 6 de 6 |
+| **Total** | **57 de 57** |
+| Regresión: `pruebas/pruebas.js` 69 de 69; datos reales del 22-11 24 de 24; clave centinela 7 de 7; trazabilidad del 26-11 17 de 17; calendario 18 de 18 | Sin cambios |
 
 **Pruebas del 26-11-2026, segunda tanda** (fila de latido diario en `Conciliacion.gs`):
 
