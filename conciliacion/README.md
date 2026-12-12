@@ -16,8 +16,9 @@ abierta y termina el 06-12-2026.
 - **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69; `pruebas/trazabilidad.js`, 57 de 57;
   `pruebas/fechas.js`, 46 de 46), con datos reales del 22-11 (24 de 24) y en la cuenta corporativa (N.º 267 y 272).
 - **Paquete v3.3** (fuera del repositorio, sin la clave): 67.253 bytes, SHA-256 `6a3c1c9a0aa7dd71717893244823c0fc6feaf17d8e53e4fd74b8d299f590fb85`.
-- **Pendiente:** la instalación de la versión 3.3 ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), sección 17) y las
-  etapas 4 a 6 (sección 15), cada una con autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
+  Publicado en Respaldos el 12-12 (id `13dXqyu2fi9zgWDTeKXvWWFuAfA5_614F`, verificado byte a byte).
+- **Pendiente:** la instalación de la versión 3.3, autorizada el 12-12 y a cargo de Codex ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md),
+  sección 17), y las etapas 4 a 6 (sección 15), que requieren otra autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
 
 ## Modos de correo
 

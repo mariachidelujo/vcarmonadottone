@@ -320,7 +320,10 @@ descartarla en silencio. No cambian `Config.gs` (bloque idéntico al del paquete
 
 **Paquete:** archivo único «Conciliacion.gs» v3.3: commit `af19590` (`Conciliacion.gs` y `Trazabilidad.gs`) más el
 `Config.gs` real. **67.253 bytes, SHA-256 `6a3c1c9a0aa7dd71717893244823c0fc6feaf17d8e53e4fd74b8d299f590fb85`.** No contiene
-la clave. No está en el repositorio porque lleva el `Config.gs` real; lo entrega el dueño.
+la clave. No está en el repositorio porque lleva el `Config.gs` real. Está en Respaldos como «INSTALACIÓN APPS SCRIPT v3.3 —
+Conciliacion.gs (paquete af19590, sin clave)», id `13dXqyu2fi9zgWDTeKXvWWFuAfA5_614F`. Se subió el 12-12 con el conector de
+Drive, así que su propietario es la cuenta personal. Al descargarlo se comprobó que coincide byte a byte con el paquete
+probado.
 
 **Resultado esperado con la agenda del 12-12-2026** (calculado con el paquete exacto; si los datos cambian, cambia también
 el resultado y no se fuerza). `validacion400`, en la parte de la agenda:
