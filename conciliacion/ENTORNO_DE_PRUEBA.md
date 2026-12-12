@@ -309,3 +309,61 @@ en sombra y sin correo. `ALERTADOS` conserva sus claves y solo recibe las nuevas
 **Reversión:** pegar de nuevo el paquete v3.1 desde Drive (carpeta Respaldos, «INSTALACIÓN APPS SCRIPT —
 Conciliacion.gs (paquete b1e1bf0, sin clave)») y guardar. La v3.1 ignora `TRAZ_EVENTOS` y sigue reconociendo sus propias
 claves en `ALERTADOS`, así que no repite avisos. No hace falta borrar nada; si se quiere, `TRAZ_EVENTOS` se puede borrar.
+
+## 17. Instalación de la versión 3.3 (fechas de la agenda; requiere autorización)
+
+**Qué cambia:** solo la lectura de la columna FECHA de la agenda en los controles 8 y 9 (README, «Fechas de la agenda»).
+Si el texto mostrado no se reconoce (p. ej. «vie 04-12-2026»), se usa la fecha real de la celda, formateada con la zona
+horaria del libro. Si tampoco la hay y la fila tiene valor y no tiene ID, se avisa «fecha no reconocida» en lugar de
+descartarla en silencio. No cambian `Config.gs` (bloque idéntico al del paquete v3.2, SHA-256 `8a8df94e…`),
+`appsscript.json` (`e20f15fa…`), los permisos, `MODO`, los activadores ni las Propiedades.
+
+**Paquete:** archivo único «Conciliacion.gs» v3.3: commit `af19590` (`Conciliacion.gs` y `Trazabilidad.gs`) más el
+`Config.gs` real. **67.253 bytes, SHA-256 `6a3c1c9a0aa7dd71717893244823c0fc6feaf17d8e53e4fd74b8d299f590fb85`.** No contiene
+la clave. No está en el repositorio porque lleva el `Config.gs` real; lo entrega el dueño.
+
+**Resultado esperado con la agenda del 12-12-2026** (calculado con el paquete exacto; si los datos cambian, cambia también
+el resultado y no se fuerza). `validacion400`, en la parte de la agenda:
+- Control 7: 1 (R-2026-007 sin ID en la agenda).
+- Control 8: 7 pendientes.
+- Alertas nuevas: 03-12 19:00 $200.000 (antes $400.000: cambió el valor y con él la identidad), 04-12 22:00 $90.000, 17-12
+  11:30 $200.000, 22-12 13:30 $130.000 y 19-12 20:00 $200.000.
+- 0 fechas ilegibles y 2 fechas leídas del valor de la celda.
+- No se repiten los pendientes del 27-11. El del 18-12 ya tiene ID.
+
+La versión 3.2 daría lo mismo salvo el aviso del 04-12 (5 alertas y 1 fecha ilegible). Esa es la única diferencia que
+introduce la 3.3.
+
+**Pasos** (cuenta artistasadomiciliochile@gmail.com, proyecto «Conciliación Wix → planillas»):
+1. **Antes de cambiar nada:**
+   - Leer la última entrada del Registro.
+   - Comprobar en el editor que el archivo instalado es el paquete v3.2 (62.265 bytes, SHA-256 `f5e4903b…`) y que
+     `appsscript.json` es `e20f15fa…`.
+   - Confirmar `MODO = SOMBRA` y 0 activadores.
+   - Anotar los nombres de las Propiedades y una copia de `ALERTADOS` y `TRAZ_EVENTOS`, nunca el valor de `WIX_API_KEY`.
+
+   Si algo difiere, detenerse.
+2. Comprobar el tamaño y el SHA-256 del paquete v3.3. Reemplazar todo el contenido del archivo de código y guardar. Recargar
+   el editor y comprobar que el contenido coincide con el paquete. No tocar `appsscript.json` ni las Propiedades.
+3. Ejecutar solo `validacion400`, que es de solo lectura. Comparar con el resultado esperado, sin datos personales.
+4. Comprobar que no cambió nada:
+   - `ALERTADOS`, `TRAZ_EVENTOS` y las demás Propiedades, idénticas a las de antes;
+   - «Conciliación» sin filas nuevas;
+   - 0 correos, 0 activadores y `MODO = SOMBRA`.
+5. **No** ejecutar `resumenDiario`, `conciliar` ni `pruebaAlertaControlada`, ni crear activadores. Cuando se autorice, el
+   primer `resumenDiario` registrará en sombra cada alerta nueva una sola vez.
+6. Registrar una entrada en el Registro.
+
+**Reversión a la 3.2 (sin tocar Propiedades):**
+1. Pegar el paquete v3.2 desde Drive. Está en Respaldos, como «INSTALACIÓN APPS SCRIPT v3.2 — Conciliacion.gs (paquete
+   4514308, sin clave)» (62.265 bytes, SHA-256 `f5e4903be680de940cdc689b1f52b94c605dca2ea2fe049c8237d4b1743c9eff`).
+2. Guardar y comprobar la huella.
+
+Qué ocurre con el estado:
+- Si solo se ejecutó `validacion400`, las Propiedades no cambiaron y la reversión es exacta.
+- Si ya corrió un resumen con la 3.3, la 3.2 lee el mismo formato de `TRAZ_EVENTOS` y `ALERTADOS`. Las identidades de
+  fechas que la 3.2 reconoce siguen valiendo. Las que no lee (el 04-12 y las «~…» de fechas ilegibles) las quita del
+  estado en su siguiente resumen, sin avisar.
+- El correlativo no retrocede (`correlativoMaximo_` sobre `ALERTADOS`).
+- Si después se vuelve a la 3.3, esos eventos, si siguen pendientes, se avisan una vez más: nunca quedan en silencio.
+- No hay que borrar ninguna Propiedad.
