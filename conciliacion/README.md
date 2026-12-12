@@ -1,19 +1,22 @@
-# Conciliación autónoma Wix → planillas (versión 3.2: instalada en sombra, sin activadores)
+# Conciliación autónoma Wix → planillas (versión 3.2 instalada en sombra; versión 3.3 preparada, sin instalar)
 
 Monitor que comprueba que cada solicitud enviada en Wix tenga su fila en la planilla que escribe su
 automatización. Funciona con el computador apagado y sin Claude Code abierto. Reemplaza la tarea local
 `conciliacion-artistas-wix` (Registro N.º 122, 125, 253 y 254), que solo corre con la aplicación de escritorio
 abierta y termina el 06-12-2026.
 
-**Estado (30-11-2026):**
-- **Instalada** en la cuenta corporativa (proyecto «Conciliación Wix → planillas», Registro N.º 266 a 270), en modo
-  sombra y sin activadores. Las etapas 1 a 3 de la transición quedaron cerradas en el N.º 270.
-- **Versión 3.2 (preparada, por reinstalar):** los avisos de los controles 8 y 9 de la agenda identifican cada evento por
-  fecha, hora y valor, no por su número de fila (sección «Identificación de los avisos de agenda»).
-- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69, y `pruebas/trazabilidad.js`, 57 de 57), con datos reales
-  del 22-11 (24 de 24) y en la cuenta corporativa el 29-11 (Villancicos 5 de 5, Corporativo 3 de 3, General 26 de 26).
-- **Pendiente:** la reinstalación de la versión 3.2 y las etapas 4 a 6 ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md),
-  secciones 15 y 16), cada una con autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
+**Estado (12-12-2026):**
+- **Instalada: versión 3.2** en la cuenta corporativa (proyecto «Conciliación Wix → planillas»), en modo sombra y sin
+  activadores. La reinstalación del 30-11 y la validación de solo lectura del 03-12 están documentadas y cerradas en el
+  Registro N.º 271 a 273. Los avisos de los controles 8 y 9 identifican cada evento por fecha, hora y valor, no por su
+  número de fila (sección «Identificación de los avisos de agenda»).
+- **Preparada, sin instalar: versión 3.3.** Cuando el texto de una fecha de la agenda no se reconoce (p. ej. «vie 04-12-2026»),
+  usa la fecha real de la celda; si tampoco la hay, avisa en lugar de descartar el evento en silencio (sección «Fechas de
+  la agenda»). Corrige el límite que dejó pendiente el N.º 273.
+- **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69; `pruebas/trazabilidad.js`, 57 de 57;
+  `pruebas/fechas.js`, 46 de 46), con datos reales del 22-11 (24 de 24) y en la cuenta corporativa (N.º 267 y 272).
+- **Pendiente:** la instalación de la versión 3.3 ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), sección 17) y las
+  etapas 4 a 6 (sección 15), cada una con autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
 
 ## Modos de correo
 
@@ -62,6 +65,19 @@ por buena equivocadamente.
 | Un evento recibe su ID y otro igual se agrega entre dos revisiones | Aviso «posible evento nuevo»: se prefiere un aviso de más a uno silenciado |
 | Estado | Propiedad `TRAZ_EVENTOS`: identidades y conteos de los eventos pendientes. `ALERTADOS` solo recibe claves nuevas; nunca se borra ni se reinicia. Si `TRAZ_EVENTOS` se pierde, los pendientes se avisan una vez más con claves nuevas |
 | Límite | Si una fila sin ID cambia de cliente sin cambiar fecha, hora ni valor, sigue siendo el mismo evento para este control, porque no lee datos personales. El conteo del resumen diario la sigue mostrando |
+
+## Fechas de la agenda (versión 3.3)
+
+| Tema | Comportamiento |
+|---|---|
+| Orden de lectura | 1) El texto mostrado, igual que en la 3.2: todas las identidades que la 3.2 reconoce se conservan sin cambios. 2) Si el texto no se reconoce, la fecha real de la celda (`getValues`), solo si es una fecha válida desde 1900 |
+| Zona horaria | El día se toma con `Utilities.formatDate(fecha, zona, 'yyyy-MM-dd')` y la zona del propio libro (`getSpreadsheetTimeZone`), porque Sheets guarda las fechas según la zona del libro. Así no se corre el día (p. ej. 22:00 en Santiago no pasa al día siguiente) |
+| No se suponen fechas | Un número (46360, 1812), un texto o una hora sola en la columna FECHA no se toman como fecha |
+| Fecha que sigue ilegible, con valor y sin ID | Aviso del control 8: «fecha no reconocida … revisar la fecha en la agenda (no se supuso ninguna)», sin mostrar el texto de la celda. Se cuenta además en «fechas de agenda ilegibles» |
+| Identidad del aviso de fecha ilegible | Huella SHA-256 (10 caracteres) del texto normalizado, más la hora y el valor: `~<huella>|21:00|100000`. No usa el número de fila ni datos personales. Mayúsculas, tildes, espacios y puntuación no la cambian |
+| Cambios de formato | «4/12», «04/12/2026», «vie 04-12-2026» o «viernes, 4 de diciembre de 2026» (con fecha real) son el mismo evento. Si un texto ilegible pasa a fecha real con la misma presentación, tampoco se repite el aviso; cada pendiente antiguo se atribuye una sola vez, de modo que un evento nuevo nunca queda en silencio |
+| Resumen | Agrega «N fechas leídas del valor de la celda» |
+| Límites | Cambiar un texto ilegible por otro distinto, o corregirlo a una fecha legible con la fila aún sin ID, produce un aviso más. Una fecha vacía no avisa (como en la 3.2). Una fila con ID y fecha ilegible no avisa por la fecha: la sigue su ID. Las fechas ilegibles no se filtran por `INICIO_CONTROL`, porque su fecha se desconoce. Si el año real de la celda difiere del que se deduce de la temporada, cambiar entre «d/m» y una fecha completa cambia la identidad una vez. Al actualizar desde la 3.2, una fila con ID cuya fecha ahora se reconoce entra en el conteo de su fecha; solo si otra fila sin ID tiene la misma fecha, hora y valor podría aparecer una vez un «posible evento nuevo» |
 
 ## Revisión de seguridad y robustez
 
@@ -116,6 +132,8 @@ Permisos, credencial, frecuencia, límites, desinstalación y resultados esperad
 
 Ejecutar `desinstalarActivadores()`, o borrar el proyecto, y revocar la clave de API de Wix. No deja cambios
 en Wix, en el CRM ni en las planillas, salvo las filas agregadas a «Conciliación».
+
+Volver de la versión 3.3 a la 3.2 (sin tocar Propiedades): [`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), sección 17.
 
 ## Validación con datos reales (22-11-2026)
 
@@ -174,6 +192,24 @@ clientes; termina con código 0 solo si todo pasa).
 | Regresión con datos reales del 22-11 (fuera del repositorio; en modo producción) | 24 de 24 |
 | Regresión: clave centinela 7 de 7, trazabilidad 17 de 17, calendario 18 de 18 | Sin cambios |
 | En seco con los envíos reales de Villancicos y Corporativo del 28-11 (fuera del repositorio) | 5 de 5 y 3 de 3; 0 alertas, 0 escrituras, 0 correos |
+
+**Pruebas del 12-12-2026** (versión 3.3: fechas de la agenda). Ejecutar desde la raíz del repositorio:
+`node conciliacion/pruebas/fechas.js`. Usa datos sintéticos y compara las identidades con el código de la 3.2 (commit 30014fa).
+
+| Prueba | Resultado |
+|---|---|
+| «vie 04-12-2026» con fecha real: 2026-12-04, misma identidad que «4/12»; con el estado del N.º 272, un solo aviso nuevo (`…|22:00|90000#5`) y las 4 alertas conocidas no se repiten; la 3.2 da 0 avisos y 1 fecha ilegible; otras 7 presentaciones de la misma fecha | 8 de 8 |
+| Reconocimiento de la 3.2 intacto: 924 combinaciones de fecha, hora y valor conservan exactamente su identidad aunque la celda tenga otra fecha; textos ilegibles con celda sin fecha; llamadas sin celda; temporada («05/01» es de 2027); fecha real anterior a `INICIO_CONTROL` | 5 de 5 |
+| Zona horaria: 00:00 y 22:00 en Santiago; el mismo instante en Madrid sería otro día; libro con zona Madrid; cambios de hora del 06-09-2026 y del 04-04-2027; hora sola; sin zona | 7 de 7 |
+| Fechas realmente ilegibles («Lunes 8», 1812, 46360, fecha inválida, hora sola): 5 avisos explícitos sin el texto de la celda ni datos personales; fila con ID y fecha vacía no avisan | 5 de 5 |
+| Dos revisiones seguidas (cada aviso una vez); orden invertido con filas insertadas; 5 cambios de formato del 04-12; variantes del texto ilegible; límites (otro texto; corrección a fecha legible) | 7 de 7 |
+| Texto ilegible que pasa a fecha real con la misma presentación: 0 avisos repetidos; un evento nuevo igual no se silencia; conversión parcial; formato «ddd» con otro viernes | 5 de 5 |
+| Eventos coincidentes (fecha real y texto; dos ilegibles iguales): avisos separados | 2 de 2 |
+| `ALERTADOS` conserva las 8 claves del N.º 272 en orden; `TRAZ_EVENTOS` conserva sus 4 pendientes; correlativo 4 → 5; si se pierde el estado, el correlativo sigue (6 a 10) | 3 de 3 |
+| Validación sin escrituras, correos ni cambios de Propiedades; resumen con «fechas leídas del valor de la celda»; excepciones con fecha real o escrita «4/12» | 4 de 4 |
+| **Total** | **46 de 46** |
+| Regresión: `pruebas/pruebas.js` 69 de 69; `pruebas/trazabilidad.js` 57 de 57 (el caso «Lunes 8» ahora exige el aviso); datos reales del 22-11 24 de 24; clave centinela 7 de 7; trazabilidad del 26-11 17 de 17 (1 expectativa cambiada a propósito: la fecha ilegible ahora avisa); calendario 18 de 18 | Sin otros cambios |
+| Mutaciones (fuera del repositorio): quitar la fecha de la celda, los avisos de ilegibles, la zona del libro, las identidades antiguas o el saldo único hace fallar las pruebas | 5 de 5 detectadas |
 
 **Pruebas del 30-11-2026** (versión 3.2: identificación estable de los avisos de agenda). Ejecutar desde la raíz del
 repositorio: `node conciliacion/pruebas/trazabilidad.js` (fechas, horas y valores reales de la agenda al 29-11, sin datos

@@ -15,8 +15,9 @@
  *     los envíos del formulario, sin filtro de fecha, pasan los 7 controles de la conciliación local
  *     (Registro N.º 252): 1 envío legible, 2 fecha de recepción, 3 fila en Clientes, 4 fila en Cotizaciones,
  *     5 vínculo cliente–cotización, 6 sin duplicados y 7 datos esenciales (servicio, fecha del evento y comuna).
- *   - Trazabilidad de la agenda (Trazabilidad.gs, versión 3.2): los avisos de los controles 8 y 9 identifican cada
- *     evento por fecha, hora y valor normalizados, no por su número de fila (Propiedad TRAZ_EVENTOS).
+ *   - Trazabilidad de la agenda (Trazabilidad.gs, versión 3.3): los avisos de los controles 8 y 9 identifican cada
+ *     evento por fecha, hora y valor normalizados, no por su número de fila (Propiedad TRAZ_EVENTOS). Si el texto
+ *     de la fecha no se reconoce se usa la fecha real de la celda; si tampoco la hay, se avisa sin suponer fecha.
  *
  * Modos: conciliar() cada 30 min; resumenDiario() a las 08:30; validacionSoloLectura(dias) no escribe
  * nada, no envía correos y no cambia el estado: devuelve un informe para revisar antes de instalar.
@@ -681,6 +682,7 @@ function resumenTexto_(informe) {
     ' · excepciones aplicadas: ' + t.excepcionesAplicadas +
     (t.excepcionesSinFila && t.excepcionesSinFila.length ? ' · excepciones sin fila en la agenda (revisar): ' + t.excepcionesSinFila.join(', ') : '') +
     (t.fechasIlegibles ? ' · ' + t.fechasIlegibles + ' fechas de agenda ilegibles' : '') +
+    (t.fechasPorCelda ? ' · ' + t.fechasPorCelda + ' fechas leídas del valor de la celda' : '') +
     (t.eventosCoincidentes ? ' · ' + t.eventosCoincidentes + ' grupos de eventos con la misma fecha, hora y valor' : '') : '';
   return informe.formularios.map(function (f) {
     if (f.inactiva) return f.nombre + ': automatización inactiva (' + f.envios + ' envíos)';

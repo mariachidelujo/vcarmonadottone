@@ -255,7 +255,10 @@ d = directo(m, null);
 check('Reserva Realizada sin fila en la agenda → control 7', d.resumen.control7 === 1 && d.alertas[0].clave === 'traz:7:R-2026-004');
 m = mundo(); agenda(m).push(nueva('Lunes 8', '', '100000'), nueva('05/01', '', '150000'));
 d = directo(m, null);
-check('Fecha ilegible: se informa, sin aviso; «05/01» es de 2027', d.resumen.fechasIlegibles === 1 && d.alertas.some(a => /05-01-2027/.test(a.texto)));
+// v3.3: la fecha ilegible ya no se descarta en silencio: se cuenta y se avisa (control 8) sin suponer fecha ni mostrar el texto.
+check('Fecha ilegible: se informa y se avisa sin suponer fecha ni mostrar el texto (v3.3); «05/01» es de 2027',
+  d.resumen.fechasIlegibles === 1 && d.alertas.some(a => /05-01-2027/.test(a.texto)) &&
+  d.alertas.filter(a => /^traz:8:~[0-9a-f]{10}\|\|100000#\d+$/.test(a.clave) && /fecha no reconocida/.test(a.texto) && !/lunes/i.test(a.texto)).length === 1);
 check('Las filas anteriores al 23-11 nunca avisan', !directo(mundo(), null).alertas.some(a => Number(a.etiqueta.split(' ')[1]) < 116));
 m = mundo(); filaN(m, 116)[16] = 'PREVIO';
 d = directo(m, null);

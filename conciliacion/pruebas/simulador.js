@@ -17,13 +17,32 @@ function formatear(d, tz, f) {
   return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute);
 }
 
+// Instante en que el reloj de la zona tz marca a-m-d hh:mm. Si esa hora no existe (cambio de hora), el primer
+// instante posterior: así entrega Apps Script una fecha de Sheets cuya medianoche no existe en la zona del libro.
+function fechaLocal(a, m, d, hh, mm, tz) {
+  const objetivo = Date.UTC(a, m - 1, d, hh || 0, mm || 0);
+  for (let ms = objetivo - 16 * 3600e3; ms <= objetivo + 16 * 3600e3; ms += 15 * 60e3) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+    if (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) >= objetivo) return new Date(ms);
+  }
+  throw new Error('fechaLocal: sin instante para ' + [a, m, d, hh, mm, tz].join(' '));
+}
+
+// Una celda es un texto o { mostrar, valor }: getDisplayValues devuelve «mostrar» (texto con formato) y getValues
+// devuelve «valor» (Date, número o texto), como en Sheets. Las celdas de texto simple se leen igual por ambas vías.
+const esCelda = x => x !== null && typeof x === 'object' && 'mostrar' in x;
+const mostrado = x => (x === undefined ? '' : esCelda(x) ? String(x.mostrar) : String(x));
+const valorReal = x => (x === undefined ? '' : esCelda(x) ? x.valor : String(x));
+
 // Una pestaña de planilla. Solo la de «Conciliación» admite escritura; cualquier otro método queda vetado.
 function crearHoja(libro, nombre, id, filas, escribible, mundo) {
   const lectura = new Set(['getDisplayValues', 'getValues']);
   const rango = (r, c, nr, nc) => new Proxy({}, {
     get(_, metodo) {
       if (metodo === 'getDisplayValues' || metodo === 'getValues') {
-        return () => filas.slice(r - 1, r - 1 + nr).map(f => Array.from({ length: nc || 1 }, (_, k) => (f[c - 1 + k] === undefined ? '' : String(f[c - 1 + k]))));
+        const leer = metodo === 'getValues' ? valorReal : mostrado;
+        return () => filas.slice(r - 1, r - 1 + nr).map(f => Array.from({ length: nc || 1 }, (_, k) => leer(f[c - 1 + k])));
       }
       if (metodo === 'setNumberFormat') return function () { return this; };
       if (metodo === 'setValues' && escribible) return v => { v.forEach(x => filas.push(x)); mundo.escrituras.push({ libro, hoja: nombre, filas: v.length }); };
@@ -44,7 +63,7 @@ function crearHoja(libro, nombre, id, filas, escribible, mundo) {
 
 /**
  * mundo: {
- *   ahora, props, envios[], automatizaciones{}, libros{ id: [{ nombre, id, filas }] }, registroId,
+ *   ahora, props, envios[], automatizaciones{}, libros{ id: [{ nombre, id, filas }] }, registroId, zonas{ id: zona },
  *   gmail[], fallaWix: null | { codigo, eco } | 'red', claveWix
  * }
  */
@@ -110,7 +129,8 @@ function ejecutar(mundo, funcion, config, ...args) {
       const hojas = (mundo.libros[id] || []).map(h => crearHoja(id, h.nombre, h.id, h.filas, id === mundo.registroId && h.nombre === 'Conciliación', mundo));
       return {
         getSheets: () => hojas,
-        getSheetByName: n => hojas.find(h => h.getName() === n) || null
+        getSheetByName: n => hojas.find(h => h.getName() === n) || null,
+        getSpreadsheetTimeZone: () => (mundo.zonas && mundo.zonas[id]) || 'America/Santiago'
       };
     } },
     Gmail: { Users: { Messages: {
@@ -132,4 +152,4 @@ function ejecutar(mundo, funcion, config, ...args) {
   return { salida, error, ctx };
 }
 
-module.exports = { ejecutar, formatear, CODIGO };
+module.exports = { ejecutar, formatear, fechaLocal, CODIGO };
