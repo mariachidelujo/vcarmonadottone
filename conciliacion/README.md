@@ -1,24 +1,36 @@
-# Conciliación autónoma Wix → planillas (versión 3.2 instalada en sombra; versión 3.3 preparada, sin instalar)
+# Conciliación autónoma Wix → planillas (versión 3.3 instalada; activadores automáticos en sombra)
 
 Monitor que comprueba que cada solicitud enviada en Wix tenga su fila en la planilla que escribe su
 automatización. Funciona con el computador apagado y sin Claude Code abierto. Reemplaza la tarea local
-`conciliacion-artistas-wix` (Registro N.º 122, 125, 253 y 254), que solo corre con la aplicación de escritorio
-abierta y termina el 06-12-2026.
+`conciliacion-artistas-wix` (Registro N.º 122, 125, 253 y 254). Esa tarea solo corre con la aplicación de escritorio
+abierta. Su seguimiento terminó el 06-12-2026 y desde el 07-12 ya no concilia, aunque sigue activa.
 
-**Estado (12-12-2026):**
-- **Instalada: versión 3.2** en la cuenta corporativa (proyecto «Conciliación Wix → planillas»), en modo sombra y sin
-  activadores. La reinstalación del 30-11 y la validación de solo lectura del 03-12 están documentadas y cerradas en el
-  Registro N.º 271 a 273. Los avisos de los controles 8 y 9 identifican cada evento por fecha, hora y valor, no por su
-  número de fila (sección «Identificación de los avisos de agenda»).
-- **Preparada, sin instalar: versión 3.3.** Cuando el texto de una fecha de la agenda no se reconoce (p. ej. «vie 04-12-2026»),
-  usa la fecha real de la celda; si tampoco la hay, avisa en lugar de descartar el evento en silencio (sección «Fechas de
-  la agenda»). Corrige el límite que dejó pendiente el N.º 273.
+**Estado (19-12-2026):**
+- **Instalada: versión 3.3** en la cuenta corporativa (proyecto «Conciliación Wix → planillas») desde el 12-12-2026.
+  - El 12-12 se validó con `diagnosticoCredenciales` y `validacion400`, y el 14-12 se verificó la instalación (Registro
+    N.º 345).
+  - Cuando el texto de una fecha de la agenda no se reconoce (p. ej. «vie 04-12-2026»), usa la fecha real de la celda.
+    Si tampoco la hay, avisa en lugar de descartar el evento en silencio (sección «Fechas de la agenda»).
+  - Los avisos de los controles 8 y 9 identifican cada evento por fecha, hora y valor, no por su número de fila
+    (sección «Identificación de los avisos de agenda»).
+  - Falta comprobar byte a byte el código instalado. Hoy constan su cabecera y sus resultados.
+- **Etapa 4 ejecutada** ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md), sección 15; Registro N.º 346, 14-12-2026).
+  - Hay 2 activadores en la cuenta corporativa: `conciliar` cada 30 minutos y `resumenDiario` a las 08:24 de Santiago.
+  - Funcionan en modo **sombra**: concilian y escriben en «Conciliación», sin correos.
+  - Del 15 al 19-12 hubo latido diario y 0 errores (N.º 347 y 348). Esto consta por las filas de «Conciliación»,
+    no por una inspección directa de la página de activadores.
 - **Validada:** con datos sintéticos (`pruebas/pruebas.js`, 69 de 69; `pruebas/trazabilidad.js`, 57 de 57;
-  `pruebas/fechas.js`, 46 de 46), con datos reales del 22-11 (24 de 24) y en la cuenta corporativa (N.º 267 y 272).
-- **Paquete v3.3** (fuera del repositorio, sin la clave): 67.253 bytes, SHA-256 `6a3c1c9a0aa7dd71717893244823c0fc6feaf17d8e53e4fd74b8d299f590fb85`.
-  Publicado en Respaldos el 12-12 (id `13dXqyu2fi9zgWDTeKXvWWFuAfA5_614F`, verificado byte a byte).
-- **Pendiente:** la instalación de la versión 3.3, autorizada el 12-12 y a cargo de Codex ([`ENTORNO_DE_PRUEBA.md`](ENTORNO_DE_PRUEBA.md),
-  sección 17), y las etapas 4 a 6 (sección 15), que requieren otra autorización. `instalarActivadores()` se niega a correr sin una autorización explícita.
+  `pruebas/fechas.js`, 46 de 46), con datos reales del 22-11 (24 de 24) y en la cuenta corporativa (N.º 267, 272 y 345).
+- **Paquetes** (fuera del repositorio, sin la clave), en Respaldos:
+  - v3.3: id `13dXqyu2fi9zgWDTeKXvWWFuAfA5_614F`, 67.253 bytes, SHA-256
+    `6a3c1c9a0aa7dd71717893244823c0fc6feaf17d8e53e4fd74b8d299f590fb85`;
+  - v3.2, para revertir: id `1Ol0AQnMTxnUsldQZfsF5YQprl8KVHUs_`, 62.265 bytes, SHA-256
+    `f5e4903be680de940cdc689b1f52b94c605dca2ea2fe049c8237d4b1743c9eff`.
+
+  El 19-12 se comprobaron el tamaño y el SHA-256 de ambos. Eso verifica los paquetes, no el código instalado.
+- **Pendiente** (cada paso con autorización independiente):
+  - la etapa 5 (comprobaciones antes del cambio);
+  - la etapa 6: poner `MODO = PRODUCCION` y desactivar la tarea local.
 
 ## Modos de correo
 
